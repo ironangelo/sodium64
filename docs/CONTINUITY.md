@@ -1,3 +1,19 @@
+# 2026-12-06 — RESUME HERE: PR55 promotion paused to resolve SMK image repeatability
+
+**Phase/gate:** M3 / Gate C. **master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`, unchanged. **PR55:** CANDIDATE `9f75a59daa26cf34a68e79cbcc1bca1074daa8c2`. **PR56:** REJECTED/CLOSED `ecc8037a5f69e2287c2448f4501232554f501d0e`, no merge and no further variants.
+
+**VALIDATED, exact PR55 CI:** all triggered families PASS, including Ares47611753785. Matrix artifact15971364778 SHA256 `110ca0aa269abb9cbf3ed7b74ba70c0576fcb15581deb53620c9d5acaf1ff667` downloaded/verified/inspected: eight cases,1116–1774 samples, required settings. Normal artifact15971403540 SHA256 `333932c11a78fbb48c34447c736115d379ce3b06a656a8f66179e298ec08b532` reproduces local normal ROM/ELF exactly. Directed114 wrap cases/five negatives and existing BRR suite qualify the address repair.
+
+**PRIVATE PAIRS:** DKC1, SMW and ALttP terminal RGB/RGBA/PCM/head/DSP/settings match. Respective fixed-window VI1305→1323 (+1.38%elapsed),1234→1227 (−0.57%),1000→1000. Do not call these mixed virtual changes an FPS win or attribute them solely to instruction count. SMK2400–2880 remains733→733VI; PCM/head/DSP/settings and queue bounds match, but RGB/RGBA differ. All four embedded RSP payloads in PR55 remain byte-identical to master, so the graphics difference is not explained by a direct renderer edit.
+
+**OPEN QUESTION / LAB AUTHORITY:** is the SMK terminal image repeatable for identical master source/ELF/ROM/settings? PR56 also showed8,848 RGB differences with no VI gain, all2,881 frame records and terminal RCP equal, and each provisional image equal to its own post-SyncFull image. This rules out merely comparing different recorded guest endpoints; it does not prove a cache defect or physical regression. PR56 remains rejected for lack of material gain regardless of this classification.
+
+**IN PROGRESS / CAUSAL CONTROL:** fresh exact master159f738 SMK repeat, same ELF `ef3a60f7f6dad17115878c2d3cb31bbdc7ef1e1c862cfd1023979169ab899fda`, same private wrapper, plan `f099143fa902de113871e3ef9d086fdc71fe6596a539d948cbf8907918d79f6a`, pinned Ares/harness/settings, terminal2880; output `private-lab/results/batch2-master-smk-repeat-2880`. Root owns the only emulator process. If master reproduces its image, inspect the candidate/control distinction before promotion. If master differs from itself despite equal trace, record an inherited/laboratory repeatability limitation rather than choose a convenient image; the SMK exact-pixel gate then lacks authority until scoped further. No runtime/harness change is being made during this control.
+
+**Next:** complete this one baseline repeat, bounded offline source/capture analysis, and decide whether PR55 has adequate independent correctness and integration evidence. Preserve all initial failed comparisons and classifications. Do not merge from green CI alone, hide pixels, or launch a new general emulator/profiler.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR56 rejected promptly; PR55 corpus qualification continues
 
 **Phase/gate:** M3 / Gate C. **master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`, unchanged.

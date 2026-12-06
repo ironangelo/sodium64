@@ -1,3 +1,19 @@
+# 2026-12-06 — RESUME HERE: batch4 corpus-wide performance admission; F-Zero discovery launching
+
+**Iron's current direction:** continue one hypothesis/PR, pursue shared FPS gains and each of the ten supplied games' specific deficiencies, preserve visual/audio/timing quality; integrate only qualified improvements. Historical open PRs untouched unless new evidence justifies them.
+
+**Integrated master unchanged:** `887eb29549031f755e43b41c64f2cb1a481c7f46`, treeb02950e2, all five exact-master CI success and prior artifacts/release identities rechecked. Road/Roadmap/Profiling/Validation read; M3/Gate C still active. New exact-master worktree `sodium64-batch4-master`; no new runtime edits or candidate PR. Rebuilt REMOTE ELF `191f890e2aa87ec4745eceafcecac634807d12f57933444893497402ac1a6ef8`, map0feb239d, template71631625 equal qualified PR58 identities.
+
+**Corpus admission:**10 private inputs present and identified. Eight have implemented paths (seven base-system titles plus partial DSP-1 for Super Mario Kart); Super Mario RPG/SA-1 and Yoshi's Island/GSU remain BLOCKED by missing device implementation, not measured FPS. DKC/SMW/ALttP have recent tree/binary-equivalent matched-window observations. SMK has the retained RGB repeatability LAB LIMITATION. F-Zero, All-Stars+World, Super Metroid and UMK3 lack current private observation windows in this workspace. Intake's NOT_EXECUTED fields are intake history, not updated runtime authority. A new per-title coverage/deficiency matrix is being assembled from source and artifacts.
+
+**Parallel read-only research:** shared CPU/memory/APU/DSP costs; PPU/render/Mode7/DSP1 costs; corpus route/history mapping. Root alone runs emulators. Avoid known rejected variants and biased fine EPC shares. No major architecture or coprocessor implementation admitted from speculation.
+
+**LONG EXPERIMENT immediately next:** exact-master F-Zero fresh boot, no input, terminal guest2400, label `batch4-master-fzero-2400`, port9320, unchanged pinned Ares R4300 JIT/RSP interpreter + paraLLEl/lavapipe and existing REMOTE/quiescent supervisor. Full APU21/fs0/audio4/precision8/underclock0; fresh isolated saves; private official wrapper's template/payload verified. Existing harness/supervisor hashes retained in invocation. Terminal SyncFull then stop/owned termination, no detach/resume. Question: what actual scene and valid guest/VI/FIFO progression occurs, and does it expose a representative performance/fidelity blocker? Window1200→2400 is provisional until scene inspection. If it is only a menu, do not count it as gameplay; define a bounded deterministic route. If control/progression fails, separate harness/lab failure from Sodium64 before interpreting. No native FPS or whole-game claim. Next discovery routes will depend on this and corpus-agent evidence.
+
+**Immediate next:** complete F-Zero discovery, inspect actual capture and trace, record result and select next unmeasured supported title. In parallel rank at most a few concrete shared/per-title optimizations by removable work and falsifiable semantic/performance gate. Hardware milestone preparation remains available for questions that software cannot answer; no request is being made now.
+
+---
+
 # 2026-12-06 — RESUME HERE: batch3 complete; PR58 integrated and all gates/publication verified
 
 ## Integrated truth / state

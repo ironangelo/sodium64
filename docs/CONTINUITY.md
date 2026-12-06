@@ -1,3 +1,22 @@
+# 2026-12-06 — RESUME HERE: promote measured improvements, one hypothesis per PR
+
+**Authority:** Iron now explicitly authorizes investigation, implementation, PR creation, testing and merging improvements into master when the evidence justifies them. Preserve visual/audio/timing/input quality; prioritize substantial representative gains and stop marginal or falsified performance experiments promptly. The earlier read-only/bootstrap restriction is superseded. Hardware remains the final performance authority.
+
+**Phase/gate:** M3 / Gate C, preserving Gate-B regression controls.
+**Integrated:** master `4d657a71cbfe598ec4a6b9bd31911e1b19103db2`.
+**First candidate:** PR53 `1db585c0ddb0e18615db970c24abc64f11742f29`.
+
+- **SUPPORTED PRIORITY:** PR53 already has repeated native DKC1 improvement from51.02 to56.21–56.22 completed guest frames/s with aligned digital captures preserved; it is the first promotion candidate, not a speculative new architecture.
+- **IN PROGRESS:** independent exact-source review, normal/PROFILE/REMOTE rebuilds and directed linked regressions. Four existing CI families passed; Ares run44395527078 was cancelled. Re-run profile-build job135124254080 and its dependent Ares job to regenerate expired build artifacts and obtain a fresh exact-head receipt.
+- **PLANNED LOCAL CONTROL:** run the same eight original Ares matrix cases with the pinned established lab. This supplements the public gate; no commercial ROMs enter Actions.
+- **MEASUREMENT PROOF:** evaluate a terminal-only capture fence by reusing the existing remote_rdp_drain MMIO/lease contract through GDB. Require positive/negative original-fixture controls and unchanged guest/PCM/CPU state; do not assume SP retirement proves GPU completion.
+- **NEXT HYPOTHESIS, NOT IMPLEMENTED:** assess block/cache-line SPC code publication after PR53. Bound expected value using representative emitter samples and retain previous rejected micro-optimizations as exclusions.
+- **PR HYGIENE:** seven PRs are open, including historical stacked drafts. Establish which payloads are already consumed before closing or integrating anything.
+- **DECISION RULE:** one controlled hypothesis per runtime PR; enough correctness and representative evidence to justify its risk. Do not merge diagnostic code merely because it produced knowledge, and do not call lab throughput native FPS.
+- **NEXT:** finish PR53 review and exact-head Ares gate; merge only if those support the recorded native win. If the gate fails, separate infrastructure, harness and runtime causes before changing code.
+
+---
+
 # 2026-12-06 — RESUME HERE: private SMW startup repeats; qualify capture authority next
 
 **Phase/gate:** M3 / Gate C. **Integrated:** master `4d657a71cbfe598ec4a6b9bd31911e1b19103db2`.

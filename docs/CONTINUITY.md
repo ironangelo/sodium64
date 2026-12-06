@@ -1,3 +1,17 @@
+# 2026-12-06 — RESUME HERE: new material-improvement batch on integrated PR53
+
+**Phase/gate:** M3 / Gate C. **Integrated master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`; all seven master workflows remain green. **Active runtime candidate:** none yet.
+
+Iron renewed authorization to investigate, implement, validate and merge justified improvements, one hypothesis per PR. Leave historical open PRs unchanged when they do not offer a worthwhile independently validated improvement. PR54 stays closed/deferred; do not resume its marginal DSP address optimization or the speculative per-line cache publication work.
+
+**IN PROGRESS:** bounded source/profile audit of CPU/APU, DSP and render/DMA mechanisms. Select a material hypothesis from existing evidence and preserved rejections, rather than another instruction-count-only optimization. The faithful-compositor attribution question and missing exact observer source remain open; do not stall the whole project indefinitely on that provenance search.
+
+**PRIVATE BASELINE EXPERIMENT:** fresh-boot Super Mario Kart on exact integrated REMOTE build, no input, full-rate APU21/fs0/audio4/precision8, terminal guest2880; inspect virtual guest2400–2880 and final quiescent RGB/PCM/DSP. ROM uses the user's normalized private payload and the official converter; template/payload identity verified. Source159f738; REMOTE ELF `ef3a60f7f6dad17115878c2d3cb31bbdc7ef1e1c862cfd1023979169ab899fda`; plan SHA256 `f099143fa902de113871e3ef9d086fdc71fe6596a539d948cbf8907918d79f6a`; pinned Ares17813a3 CPU JIT/RSP interpreter, software Vulkan, terminal SyncFull adapter reused. Expected output `private-lab/results/batch2-master-smk-2880`. This establishes a bounded lab baseline for a possible candidate, not native FPS or whole-title compatibility. If boot/capture fails, classify the limitation before choosing runtime changes. No commercial payload or raw output goes to GitHub.
+
+**Next:** finish the bounded baseline and mechanism audit, record the hypothesis and falsification criteria before implementation. Pending PRs21/32/40/41/42/46 remain unmodified.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR53 integrated; PR54 deferred after representative test
 
 **Phase/gate:** M3 / Gate C. Gate B remains achieved; no new release gate or universal full-speed claim.

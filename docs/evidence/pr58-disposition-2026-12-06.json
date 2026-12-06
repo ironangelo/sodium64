@@ -211,6 +211,28 @@
         "id": 47662233701
       }
     ],
-    "release_state": "pending verification"
+    "release_state": "verified",
+    "normal_artifact": {
+      "id": 15993091320,
+      "run": 47662233826,
+      "zip_sha256": "a9fd017d21cfada0449f66de48333c68b5a6bbf3c718bb5a1746287bb79ff2ad",
+      "elf_sha256": "2a36c4297597a95568a39cc8515b4fc7eb9085d599c6c1863fc543d024357576",
+      "rom_sha256": "2ad3c6ca44779c82137481afacdc56bbea800c8c87725a98be4ac0057e372122",
+      "qualified_pr_artifact_byte_identical": true,
+      "production_isolation": "PASS"
+    },
+    "release": {
+      "id": 471264655,
+      "asset_id": 841298248,
+      "tag": "release",
+      "tag_commit": "887eb29549031f755e43b41c64f2cb1a481c7f46",
+      "downloaded_zip_sha256": "97bb51d49faa1c4b30ceb2b375ce9a1f5c2ef0963159a81fe1d366c2e8b83f35",
+      "github_digest_matches": true,
+      "archive_members": [
+        "sodium64.z64",
+        "rom-converter.py"
+      ],
+      "payload_matches_exact_master_normal_artifact": true
+    }
   }
 }

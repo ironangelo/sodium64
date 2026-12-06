@@ -1,3 +1,21 @@
+# 2026-12-06 — RESUME HERE: PR57 closed; fresh SPC known-I/O read experiment
+
+**master/gate:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, M3/Gate C, unchanged. **PR57 REJECTED/CLOSED:**0% sustained SMW,1.8141% DKC virtualVI reduction, strict tested outputs equal; all4CI families now SUCCESS. Artifact15990744649 ZIP SHA256 `04a1fac30cd200e34328922dc5ddfd0efb4aba03e7d66ab0399b83c4999fe3fc` downloaded/CRC verified; normal ELF matches local candidate `d15d4e48bd8aca614b5c304f11331e48f2f8055587a244ebfa63dcac310adac6`; production isolation PASS. GitHub tested PR merge tree f1a56b5d (not integration); master remains b6. No DMA variants follow.
+
+## Bounded recovery CLOSED; new implementation is explicitly separate
+
+The exact old known-port runtime af090778 and276-case executable proof are unavailable (local/promisor not-our-ref, exact GitHub422, no retained file). Do not repeat recovery or label new work as the recovered/tested patch. The old summary still records native SMW0.043% only.
+
+**HYPOTHESIS / newly authorized controlled experiment:** current apu_read8 maps/loads backing RAM before discovering known I/O ports that overwrite v0. Reorder the current source: classify I/O and debit its one guest bus cycle first; ordinary RAM and fallback ports F0/F1/F8–FC execute the existing mapping/load through read_unk; known F2/F3/F4–F7/FD–FF reach unchanged handlers. Expected structural result is eight fewer instructions on known ports with no RAM/fallback instruction tax; this must be measured on the new linked code. No JIT emitter change, polling collapse, skipped guest read, clock underclock or timing relaxation.
+
+**Scope/stop:** local `phase5/spc-known-io-read` from b6, worktree `sodium64-spc-io-first`; APU agent owns new apu.S plus independent linked proof; DMA agent independently reviews caller/clobber/debit/fallback/timer contracts. Stop if broader emitter/caller changes or RAM-path tax are required. Fresh oracle/negative controls are mandatory; historical276cases are not rerun evidence. This is a different-workload falsifier, justified provisionally by DKC/SMW's distinct I/O-entry hit patterns, not a predicted timing percentage. The Ares EPC block-boundary bias remains binding.
+
+**LONG CONTROL next:** fresh exact-master DKC1 guest120→1320, label `batch3-io-master-dkc1-1320`, port9305, same verified master REMOTE ELF `cc7860d139d3446c2dc27e4ea0ac122d0a7f5a98d931575461650651bdf9e9c9`, template `5f65dd75d863331935b3f47c720fc109db7577a8867701918eb76df48cdd990f`, existing qualified private DKC wrapper and unchanged pinned Ares/harness/plan. Full-rate settings, no input/fresh saves, terminal SyncFull then owned-process termination without resume. Confirm prior1323VI/output control before comparing a new candidate.
+
+**Decision:** one fresh DKC candidate comparison after proof/independent review; require approximately2% virtualVI reduction and strict image/PCM/DSP/control equivalence, then SMW/ALttP regression only if material. Do not keep tuning variants for a weak signal. No native-FPS claim or old-runtime identity claim. Persist exact new source/ELF before candidate launch.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR57 rejected below value screen; master unchanged
 
 **Phase / master:** M3/Gate C; `b6e495f84b615f16922dbc7b897fc297d263d1b0`. **PR57 REJECTED / CLOSED UNMERGED:** head `fd6b31b82fc10e9829cce3700ab7c0ca2d164796`, branch `phase5/mdma-vram-dispatch` retained. No change to historical open PRs or production master. PR disposition includes positive and null results without rounding.

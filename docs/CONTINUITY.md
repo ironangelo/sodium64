@@ -1,3 +1,15 @@
+# 2026-12-06 — RESUME HERE: PR58 MERGED-CONSUMED; integrated CI running
+
+**master `887eb29549031f755e43b41c64f2cb1a481c7f46`**, merged PR58 with expected-head guard. **Verified integrated tree `b02950e2a0aa716058335c960ee1e6200a9894cb` exactly equals qualified candidate** head150441359cdc799502d9a8cdcb46f214ca2cec87. PR58 MERGED-CONSUMED; PR57 remains REJECTED/CLOSED and excluded. No historical PR changes. M3/Gate C remains open.
+
+**MEASURED/VALIDATED:** DKC1323→1287 virtualVI (-2.721088%), repeated1287 with whole frame trace byte-identical; SMW1227→1227; ALttP1000→1000. Full settings and all bounded strict observable contracts pass. All four PR CI families and inspected normal/Ares artifacts passed; see `docs/evidence/pr58-disposition-2026-12-06.json`. No native N64 FPS/whole-game/continuous-DAC/input-latency claim.
+
+**LONG RUN / integrated verification in progress:** push on exact master887eb295 starts **five** observed workflows (PR event had four): Build47662233826, USB47662233833, Owners47662233701, Ares47662233673, **APU Cycle And Span Proof47662233664**. Wait for all applicable master runs, inspect normal build/isolation and Ares artifacts, verify automated release points to this actual master and its normal ROM matches reviewed2ad3c6ca44779c82137481afacdc56bbea800c8c87725a98be4ac0057e372122 (ELF2a36c4297597a95568a39cc8515b4fc7eb9085d599c6c1863fc543d024357576). The expected integrated tree is already verified. If failed, inspect concrete step/artifact and fix or revert only after evidence; do not equate merge with verified publication.
+
+**Immediate work while CI runs:** finalize private report/evidence bundle, preserving raw data and matching binaries but excluding ROMs/wrappers/saves and Git-backed source. Persist final disposition and new resume point after CI/release finish. No emulator experiment remains running; no extra variants/tests planned.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR58 VALIDATED; integration now authorized and next
 
 **master `b6e495f84b615f16922dbc7b897fc297d263d1b0` unchanged. PR58 VALIDATED**, head `150441359cdc799502d9a8cdcb46f214ca2cec87`, tree `b02950e2a0aa716058335c960ee1e6200a9894cb`. All four applicable exact-head CI families succeeded: Build47660764536 / USB47660764045 / Owners47660764048 / Ares47660763837. Normal artifact15992403086 matches reviewed ELF/ROM and production isolation. Ares matrix15993060525 CRC/hash/settings/sample inspection PASS (eight synthetic workloads; minimum915 valid samples).

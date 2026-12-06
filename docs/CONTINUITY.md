@@ -1,3 +1,17 @@
+# 2026-12-06 — RESUME HERE: PR58 DKC value screen passed; regression runs next
+
+**master/gate:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged; M3/Gate C. **PR58 CANDIDATE**, head `150441359cdc799502d9a8cdcb46f214ca2cec87`, treeb02950e2; runtime frozen. PR57 closed/unmerged. No historical PR changes.
+
+**MEASURED direct DKC pair:** full-rate guest120→1320, **1323→1287 virtualVI**, **2.721088% reduction**. Baseline166→1489VI; candidate165→1452. Strict RGB/RGBA, bounded PCM/rotated/head, DSP registers/settings/control/guards equal; complete1321-frame trace and FIFO bounds PASS. Endpoint presentation phases differ by one within the original FIFO contract. Private `batch3/io/dkc1-comparison.json` and `results/batch3-io-candidate-dkc1-1320`. This passes the predeclared~2% lab value screen, not native FPS or whole-game correctness. Fresh master self-control already reproduced1323VI and outputs exactly.
+
+**LONG EXPERIMENTS / one emulator at a time:** next exact same PR58 source/REMOTE ELF/template, SMW3016→4216 (`batch3-io-candidate-smw-4216`, port9307), then ALttP1861→2861 (`batch3-io-candidate-alttp-2861`, port9308) if SMW has no blocking regression; finally repeat DKC120→1320 from fresh state (`batch3-io-candidate-dkc1-repeat`, port9309) to confirm reproducibility after the other workloads. Use unchanged pinned Ares/harness/supervisor/plans; no input, full settings, isolated saves, stopped terminal SyncFull then parent termination. Exact ELF191f890e2aa87ec4745eceafcecac634807d12f57933444893497402ac1a6ef8; template71631625a95520bd18e006fdc9a1db37ccb2859a51c04c2f4694955bc95e4e14; identities and wrapper checks below.
+
+**Controls/decision:** SMW fresh master control `batch3-mdma-master-smw-4216`1227VI; ALttP qualified PR55/tree-equivalent b6 control `batch2-dsp-alttp-2861`1000VI. Exact same baseline ELF/template and observer. Strict output mismatches or material unexplained regression block promotion; repeat/control only to resolve concrete remaining risk. DKC repeat should reproduce its measured gain and outputs. Exact-head CI must pass and public artifact match reviewed build before merging. No new runtime variants are planned.
+
+**CI current:** Owners47660764048 SUCCESS; Build47660764536, USB47660764045 and Ares47660763837 pending/running. Linked proof260cases/3negative controls already PASS all4build flavors; independent ABI/layout/proof reviews done. No zero-clock/frameskip/quality trade. No native or1.0 claim.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR58 exact-head DKC comparison launching
 
 **Integrated master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged. **PR58 CANDIDATE/draft:** `phase5/spc-known-io-read`, public head `150441359cdc799502d9a8cdcb46f214ca2cec87`, tree `b02950e2a0aa716058335c960ee1e6200a9894cb`, identical to local reviewed `6bc5d8fb9d20e824ea3027077097a2f01ef79b06`. Public worktree `sodium64-spc-io-public`. PR57 remains closed and is not included. Historical open PRs untouched. M3/Gate C; no native gain/gate closure claimed.

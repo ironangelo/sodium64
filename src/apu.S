@@ -176,19 +176,21 @@ apu_halted:
 
 .align 5
 apu_read8: // a0: address - v0: value
-    // Read a byte from APU memory
-    srl t0, a0, 6
-    lbu t1, apu_map(t0)
-    andi t2, a0, 0xFFF0
-    add t0, a0, t1
-    lbu v0, apu_ram(t0)
-
-    // Check if the address is an I/O port and decrease the cycle count
+    // Charge the bus read before I/O handlers observe timer deadlines.
+    // Known ports provide their own value; only RAM and fallback ports need
+    // the backing-memory load below.
     lbu t0, apu_clock
+    andi t2, a0, 0xFFF0
     beq t2, 0xF0, io_read8
     sub s3, s3, t0
-read_unk: // Unknown I/O register read; do nothing
+
+read_unk: // Unknown I/O ports read the same mapped backing byte as RAM.
+    srl t0, a0, 6
+    lbu t1, apu_map(t0)
+    add t0, a0, t1
+    lbu v0, apu_ram(t0)
     jr ra
+    nop
 
 io_read8:
     // Read from an I/O register in the lookup table

@@ -167,7 +167,7 @@
       "full_settings_verified": true
     }
   },
-  "decision": "Integrated as PR58 after the predeclared lab value screen, bounded strict output checks, independent review and exact-head CI. Actual master tree matches the qualified candidate; integrated push CI/release verification is in progress.",
+  "decision": "MERGED-CONSUMED as PR58 in master887eb295 after the predeclared laboratory value screen, bounded strict output checks, independent review and exact-head CI. Five integrated push CI families passed; normal and PROFILE artifact identities and downloaded production release verified. M3/Gate C remains open; native gain and broad fidelity not established by this batch.",
   "limitations": [
     "No native N64 FPS or hardware cache/bus/DMA/VI/AI conclusion.",
     "Bounded endpoint image/audio/state equivalence is not whole-game fidelity, continuous DAC or input-latency certification.",
@@ -188,27 +188,37 @@
     "commit": "887eb29549031f755e43b41c64f2cb1a481c7f46",
     "tree": "b02950e2a0aa716058335c960ee1e6200a9894cb",
     "matches_qualified_candidate": true,
-    "ci_state": "running",
+    "ci_state": "success",
     "ci_runs": [
       {
-        "name": "APU Cycle And Span Proof",
-        "id": 47662233664
-      },
-      {
-        "name": "Build and Validate",
-        "id": 47662233826
-      },
-      {
         "name": "Native USB Bench Contracts",
-        "id": 47662233833
-      },
-      {
-        "name": "Ares Profile Validation",
-        "id": 47662233673
+        "id": 47662233833,
+        "status": "success",
+        "event": "push"
       },
       {
         "name": "Profiling Memory Owners",
-        "id": 47662233701
+        "id": 47662233701,
+        "status": "success",
+        "event": "push"
+      },
+      {
+        "name": "Build and Validate",
+        "id": 47662233826,
+        "status": "success",
+        "event": "push"
+      },
+      {
+        "name": "APU Cycle And Span Proof",
+        "id": 47662233664,
+        "status": "success",
+        "event": "push"
+      },
+      {
+        "name": "Ares Profile Validation",
+        "id": 47662233673,
+        "status": "success",
+        "event": "push"
       }
     ],
     "release_state": "verified",
@@ -233,6 +243,30 @@
         "rom-converter.py"
       ],
       "payload_matches_exact_master_normal_artifact": true
-    }
+    },
+    "ares_matrix": {
+      "id": 15992608323,
+      "run": 47662233673,
+      "zip_sha256": "84142a6cd17338a245b6c5d7405a7be1c1ee70d535b27bb148e08d69cd42bc9e",
+      "workloads": 8,
+      "actual_valid_sample_min": 865,
+      "full_settings_verified": true
+    },
+    "ares_build": {
+      "id": 15992827339,
+      "zip_sha256": "2fc63a5dd5ac92be8050d4c5ebcb07d325f894f0dabe1c48fac3750939a995c6",
+      "profile_elf_sha256": "c843ae7250b0e733e81aa45b8c9a6ca742858d86b0c2a22a26c332e119f751dd",
+      "matches_reviewed_candidate_profile_elf": true
+    },
+    "apu_cycle_span": {
+      "id": 15992703922,
+      "run": 47662233664,
+      "zip_sha256": "3047b8fc323a0aafefb0ef3fea916b7a76a8df8cfda9bdebbed21f3eb467dd5f",
+      "directed_cases": 119,
+      "apu_clock": 21,
+      "all_audited_semantic_cycle_span_checks": true,
+      "scope": "Existing directed families, not full SPC timing/compatibility or a performance proof."
+    },
+    "ci_matrix_interpretation": "The PR and master synthetic CI matrices use host-duration-selected guest endpoints. One-frame endpoint-budget differences are not matched-window comparisons. Exact integrated tree and normal/PROFILE ELF identities match the qualified candidate. Private matched guest-window comparisons remain the performance decision authority."
   }
 }

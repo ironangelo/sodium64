@@ -1,4 +1,4 @@
-# 2026-12-06 — RESUME HERE: private laboratory executes; qualify frame replay next
+# 2026-12-06 — RESUME HERE: private replay repeats; resolve SMW startup before performance claims
 
 **Phase/gate:** M3 / Gate C. **Integrated:** master `4d657a71cbfe598ec4a6b9bd31911e1b19103db2`.
 **Candidate:** PR53 `1db585c0ddb0e18615db970c24abc64f11742f29`, open and unmerged.
@@ -9,8 +9,9 @@
 - **LAB ENVIRONMENT:** R4300 JIT + RSP interpreter; paraLLEl-RDP through explicitly selected Mesa lavapipe CPU ICD; GTK/Xvfb through authenticated local TCP because this host disallows AF_UNIX. Ares binary SHA-256 `a9b25ad1bb5fa422afb2041a58e906494a0f089d7588dfa7bcf75579d5ce4834`.
 - **LAB LIMITATION:** the pinned GDB stub does not expose CP0 Count. The private adapter keeps Count/native-FPS fields null and records guest/render/VI boundaries.
 - **LAB LIMITATION:** direct GDB RDRAM reads do not fence Vulkan. The normal retired-frame bridge does not emit SyncFull. SP HALT and DPC CURRENT==END are insufficient to qualify final RGB; current RGB captures are explicitly provisional. Disabling Vulkan is not a usable software-rendering alternative in this pinned frontend.
-- **IMPLEMENTED, NOT YET EXECUTED:** a small private adapter reuses existing REMOTE counters, logical breakpoints and the official three-write buttons contract. It does not modify runtime instructions, PC or RDP commands.
-- **NEXT:** repeat the bounded original synthetic frame/input plan from fresh boots, then repeat private SMW boot checkpoints. Preserve exact identities/settings and distinguish boot repeatability, provisional images and bounded PCM rings from gameplay fidelity, continuous audio or native performance. No runtime promotion is authorized by this bootstrap.
+- **VALIDATED (bounded synthetic repeatability):** two fresh REMOTE boots match at all seven checkpoints through frame16, including the programmed Start countdown. The adapter reuses existing counters/logical breakpoints and the official three-write buttons contract; no runtime instructions, PC or RDP commands are patched. The synthetic does not establish game consumption of input or audio fidelity.
+- **MEASURED / OPEN QUESTION:** two private SMW boots match at guest1/16/60/120, but those observations remain one-color/silent with DSP voices inactive. Repeated blank output is not successful game progression.
+- **IN PROGRESS:** private experiment `smw-progress-01`, same master/REMOTE/Ares identities, extends the fresh no-input boot through guest600 with checkpoints120/240/360/480/600. Question: ordinary startup latency versus guest/APU wait versus capture limitation. If image/audio activity appears, repeat the aligned plan; if not, inspect existing 65C816/SPC/PPU state before blaming Sodium64, ROM integrity or hardware. Count and completed-GPU-image authority remain unresolved. No runtime promotion is authorized by these observations.
 
 ---
 

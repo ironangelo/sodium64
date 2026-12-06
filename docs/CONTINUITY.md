@@ -1,3 +1,54 @@
+# 2026-12-06 — RESUME HERE: PR53 integrated; PR54 deferred after representative test
+
+**Phase/gate:** M3 / Gate C. Gate B remains achieved; no new release gate or universal full-speed claim.
+**Integrated master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`.
+**MERGED-CONSUMED:** PR53, source revalidation.
+**DEFERRED / CLOSED, NOT MERGED:** PR54, DSP voice-address reuse; head `fc35a350bf23ccab61b50ce02039feeb23c468fd`, branch `phase5/dsp-voice-base` retained.
+**Experiments:** none left running.
+
+[Durable batch evidence and disposition](docs/evidence/pr53-pr54-disposition-2026-12-06.json).
+
+## What changed in master
+
+PR53's qualified source tree is now integrated. Its repeated prior native DKC1 window improves approximately **51.02 → 56.21–56.22 completed guest frames/s**, with aligned RGB/PCM/DSP observations equal. This session reproduced the normal binary, closed the cancelled Ares gate with a successful exact-head rerun, reviewed three builds and sixteen existing suites, and passed the eight original matrix cases locally. All **seven master-push workflow families passed**. The rolling release was downloaded and its normal ROM matches the native-tested candidate byte for byte: SHA-256 `4bffd50e88d3a8626d8bfa7e3731ce6af6f8240cf2fb21a5e7be9a7cd0b73ba2`. No new physical N64 run occurred in this session.
+
+## Hypothesis stopped promptly
+
+PR54 removes repeated DSP address formation while preserving arithmetic and ordered memory transactions. Three builds, expanded existing regressions, 4,096 paired scheduler cases, independent review and all triggered exact-head CI families passed. The directed DSP work fell **4.125–5.701%**, but this did not become a material sustained SMW result:
+
+| Private instrumented Ares window | Baseline VI | Candidate VI | Reduction |
+| --- | ---: | ---: | ---: |
+| SMW guest 240–600 | 372 | 370 | 0.54% |
+| DKC1 guest 120–1320 | 1305 | 1296 | 0.69% |
+| SMW guest 3016–4216 | 1234 | 1232 | **0.16%** |
+
+Final RGB/RGBA, bounded PCM ring/head, DSP state and quality settings match at all three endpoints. Both long boots repeat their first 600-frame traces exactly. The longer representative window falls below the exploration target, and two VI is a small signal relative to endpoint granularity. **Do not convert the instruction savings into native FPS or keep tuning small variants.** The implementation is preserved in the closed PR; reconsider only as part of a later already-justified representative/hardware milestone, not a standalone hardware request.
+
+SPC per-line cache publication is also **DEFERRED**: structural redundancy alone did not establish a material gain and dirty-header reuse introduces a coherence risk.
+
+## Measurement knowledge retained
+
+- **VALIDATED, bounded:** a private terminal-only SyncFull sequence using the existing REMOTE lease/MMIO completes GPU→RDRAM observation in the pinned Ares/Vulkan lab. PipeSync is correctly rejected despite CURRENT==END; a source-derived 256-pixel original-fixture oracle and negative pixel controls pass. CPU/bridge/guest/audio state stays unchanged; the supervisor terminates Ares without detaching/resuming. No new emulator or runtime patch was added.
+- **CORRECTED INTERPRETATION:** the first strict SMW comparison flagged presentations 599 vs 598 at equal guest/render 600. This bridge precedes enqueue; ready-queue occupancy is render−1−presentations, 0 vs 1 there. Complete traces retain consecutive guest/render IDs, monotonic VI/presentations and occupancy always 0 or 1. The counter difference is preserved as a timing/queue observation, not hidden as identical state. It does not by itself prove a dropped frame. The initial failed classification remains in the private receipts.
+- **LAB LIMITATION:** retired-frame debugger stops perturb execution; virtual VI ratios are not native FPS. The GDB stub exposes no CP0 Count. Terminal pixels do not certify every intermediate image or physical scanout; endpoint PCM is not continuous DAC capture; input-to-display latency was not measured.
+- Commercial ROMs, wrappers, hashes and raw game captures remain private. Public evidence contains only source/build identity, methods, summary metrics and decisions.
+
+## Pending PRs and next useful question
+
+PR46's word/bus-order payload remains unconsumed and blocked by its native cost; the independent address-wrap fix is integrated. PR32/40/41/42 retain a stacked fidelity line with unresolved performance costs. PR21 is a partly consumed historical umbrella, not a safe wholesale merge. No other independently qualified extraction was found.
+
+The large retained gate driver is the faithful compositor. A later native pair on `5d3cc86a`, **DKC1 guest 3001–3481**, costs **8.024215 s legacy vs 11.263009 s faithful**, about **+6.747 ms/frame**. This is a different window/base from PR53; do not subtract the PR53 win as measured compensation. See [the pair](docs/evidence/integration-pr32-master48-half-mask-2026-11-17.json).
+
+**OPEN QUESTION:** within the phase after the Main fence, how much material cost belongs to composition versus transfer/publication waits? Existing evidence places 99,225/117,956 CPU-wait samples (84.12%) in the whole Setup/Math phase, but does not partition arithmetic, DMA and contention. The other observer's label “idle” means selected DMA/RDP busy bits are clear, not that the RSP is idle. Do not multiply those independent percentages.
+
+**Operational prerequisite:** recover the exact retained phase observer source/artifact `99b7835324d0797e7097eb3ac5d9e81320931d47`. Git retrieval and GitHub's commit API cannot resolve it. The project-file inventory (138 items) and targeted search did not locate a matching observer by name/reference; archive contents were not exhaustively searched. Do not claim to have reconstructed its equivalence from a summary. Reuse the existing replay/probe contracts if the artifact is recovered; any fresh calibration must be identified as a new experiment.
+
+**Immediate next action:** resolve that observer provenance, then separate the existing Setup/Math/transfer cost with the smallest controlled measurement that can identify a millisecond-scale opportunity. Full-height sections, packed RGB555, direct Sub presence, HALF hoisting, paired-row DMA and Main-only guards already have implementation or rejection history; do not propose them again as new wins. Preserve fidelity/ownership/deadline gates. If attribution remains insufficient, keep OPEN QUESTION rather than opening another speculative runtime PR.
+
+Iron's authorization for autonomous justified development and merges remains active. Prioritize material improvements and retain failed interpretations; no routine technical-choice approval is needed.
+
+---
+
 # 2026-12-06 — RESUME HERE: master PR53 green; PR54 DSP candidate under qualification
 
 **Phase/gate:** M3 / Gate C; Gate-B controls remain required.

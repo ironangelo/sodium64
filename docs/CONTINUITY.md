@@ -1,3 +1,15 @@
+# 2026-12-06 — RESUME HERE: PR58 VALIDATED; integration now authorized and next
+
+**master `b6e495f84b615f16922dbc7b897fc297d263d1b0` unchanged. PR58 VALIDATED**, head `150441359cdc799502d9a8cdcb46f214ca2cec87`, tree `b02950e2a0aa716058335c960ee1e6200a9894cb`. All four applicable exact-head CI families succeeded: Build47660764536 / USB47660764045 / Owners47660764048 / Ares47660763837. Normal artifact15992403086 matches reviewed ELF/ROM and production isolation. Ares matrix15993060525 CRC/hash/settings/sample inspection PASS (eight synthetic workloads; minimum915 valid samples).
+
+**MEASURED:** DKC120→1320 **1323→1287VI (-2.721088%)**, fresh candidate repeat **1287VI**, its entire1323-row frame trace byte-identical. SMW3016→4216 **1227→1227VI**; ALttP1861→2861 **1000→1000VI**. All bounded strict endpoint image/PCM/head/DSP-registers/active-mask/settings/control/guards and frame-progression/FIFO checks PASS. Fresh baseline controls also PASS. Full APU21/fs0/audio4/precision8/underclock0. No more private runs or code variants are required for this decision.
+
+**Public evidence:** `docs/evidence/pr58-disposition-2026-12-06.json` created at f0910bc843eae2634318d4c121cd6c1a8476b8bd; PR58 body updated with exact results and CI. PR57 REJECTED/CLOSED remains excluded. EPC JIT-boundary limitation receipt fetched back/verified blob a6cda2a041ff68ad176cbe79ae1ec6a9a2b2e5c8. Other open historical PRs remain untouched.
+
+**Immediate action:** fresh verify master/head, mark PR58 ready, merge with expected-head guard under Iron's standing authorization. Then checkpoint the actual integrated SHA/tree and run IDs before waiting; inspect integrated normal/release identity and all four push CI families. If source/base changed, stop promotion and reassess the actual diff. If integrated checks fail, diagnose before claiming completion. No hardware-FPS/continuous-DAC/input-latency/all-games/1.0 claim. M3/Gate C unchanged.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR58 ALttP regression PASS; reproducibility check running
 
 **master b6e495f84b615f16922dbc7b897fc297d263d1b0 unchanged; PR58 head150441359cdc799502d9a8cdcb46f214ca2cec87 remains CANDIDATE/draft.** DKC1323→1287VI (-2.721088%); SMW1227→1227VI. **ALttP1861→2861 completed1000→1000VI**, strict RGB/RGBA, PCM/head/DSP/settings/control/guards and progression/FIFO all PASS. Baseline and candidate both1903→2903VI; no extra-throughput claim for this already-capped lab window.

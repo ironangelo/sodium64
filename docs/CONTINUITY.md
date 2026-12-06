@@ -1,3 +1,21 @@
+# 2026-12-06 — RESUME HERE: DSP boundary repair and bounded Mode7 reuse experiment
+
+**Phase/gate:** M3 / Gate C; **master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`, unchanged and green. No new PR published yet; historical pending PRs remain untouched.
+
+**MEASURED, LAB BASELINE:** exact master REMOTE + pinned Ares, private Super Mario Kart no-input boot reaches two-player racing demonstration at guest2880. Guest2400–2880 consumes733 virtual VI (2652→3385); terminal SyncFull passes,59 RGB colors and7806 nonzero PCM bytes, all required settings21/0/4/8. This is an instrumented laboratory baseline, not native FPS or proof that inherited Mode7 graphics are correct.
+
+**IMPLEMENTATION STUDY / COMPATIBILITY PROOF:** DSP legacy DIR/SRCN and BRR addresses may exceed16-bit ARAM. Prepare a directed linked case that fails master, compare the pinned primary reference's wrap semantics, and repair only proven accesses. This is a fidelity correction, not a performance claim. Keep MVOL/mute/mixer omissions separate; do not accidentally start the full DSP redesign.
+
+**HYPOTHESIS / PERFORMANCE:** reuse the last Mode7 character already in vector registers when the next subtile requests the same character within a valid phase. Avoid one128-byte DMA and eight vector loads on hits. Invalidate at section/bounds recalculation and any clobber; no cache persists across frames, no new RDRAM arena, no dirty tracking. This is distinct from rejected dirty-VRAM PR52. Worktree `phase5/mode7-last-character` may be prototyped if fixed IMEM/ownership contracts permit; stop if it requires an architecture expansion. Acceptance requires linked ownership/negative controls, matching representative RGB/PCM/DSP, and a material bounded lab signal (initial screen~2% fewer SMK VI); final native performance authority remains hardware.
+
+**HYPOTHESIS DEFERRED:** suppressing identical-byte SPC tag invalidations has no representative hit-rate or isolated residual-cost evidence. Post-PR53 APU-static minus emitter is only a broad ceiling. Do not open another runtime PR from that ceiling.
+
+**RUN PLAN:** master ALttP terminal2861 no-input baseline, virtual interval1861–2861, existing terminal harness. Source/ELF unchanged; plan SHA256 `0559aa77c6bc576a6296cd9ab22a97926668ae2192c898649a3d71c186d38b51`; result `private-lab/results/batch2-master-alttp-2861`. Used only for the scoped DSP candidate's regression comparison. Commercial payloads/raw captures remain private. SMK experiment completed; no abandoned process remains.
+
+**Next:** prove/review DSP boundary repair, test the small Mode7 candidate against733VI baseline if ownership/space allows, and dispose of each independently. No merges solely from builds or instruction counts.
+
+---
+
 # 2026-12-06 — RESUME HERE: new material-improvement batch on integrated PR53
 
 **Phase/gate:** M3 / Gate C. **Integrated master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`; all seven master workflows remain green. **Active runtime candidate:** none yet.

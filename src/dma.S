@@ -65,6 +65,8 @@ bbadx: .byte 0:8
 ntrlx: .byte 0:8
 unusedx: .byte 0:8
 
+.equ DMA_DAS_COUNT_OFFSET, dastbx - a1tbx + 2
+
 .align 4
 transfer_modes: // I/O address offsets, repeated every 4 bytes
     .byte 0, 0, 0, 0
@@ -292,6 +294,19 @@ dma_next:
     andi t1, t1, 0x3
     lb s2, address_steps(t1)
 
+    // Modes 1 and 5 alternate $2118/$2119. Keep their bus reads, byte
+    // bookkeeping and complete VRAM writers, but dispatch the pair directly.
+    // Bits 5/6 do not affect MDMA; all address steps remain valid here.
+    andi t1, t0, 0x83
+    addi t1, t1, -1
+    bnez t1, dma_generic
+    nop
+    lbu t1, bbadx(t9)
+    addi t1, t1, -0x18
+    beqz t1, cpu_vram
+    sll t1, t9, 2
+
+dma_generic:
     // Get the channel's I/O transfer mode (sp)
     andi t1, t0, 0x7
     sll t1, t1, 2
@@ -333,6 +348,42 @@ cpu_io:
     addi t1, t1, -1
     sh t1, dastbx + 2(t0)
     bnez t1, cpu_io
+    nop
+    b dma_end
+    nop
+
+cpu_vram:
+    // sp is MDMA scratch. Neither MEM_READ8's TLB handlers nor either
+    // VRAM writer changes it. A1/DAS remain in memory after every byte.
+    la sp, a1tbx
+    add sp, sp, t1
+
+cpu_vram_low:
+    lw a0, 0(sp)
+    MEM_READ8 0(a0)
+    add a0, a0, s2
+    sh a0, 2(sp) // Preserve the source bank on 16-bit wrap.
+    jal write_vmdatal // Includes the original semaphore wait on every byte.
+    move a1, v0
+
+    lhu t1, %lo(DMA_DAS_COUNT_OFFSET)(sp)
+    addi t1, t1, -1
+    sh t1, %lo(DMA_DAS_COUNT_OFFSET)(sp)
+    beqz t1, dma_end // Odd byte counts end after the low write.
+    nop
+
+cpu_vram_high:
+    lw a0, 0(sp)
+    MEM_READ8 0(a0)
+    add a0, a0, s2
+    sh a0, 2(sp)
+    jal write_vmdatah // Preserve translation, increments and dirty marking.
+    move a1, v0
+
+    lhu t1, %lo(DMA_DAS_COUNT_OFFSET)(sp)
+    addi t1, t1, -1
+    sh t1, %lo(DMA_DAS_COUNT_OFFSET)(sp)
+    bnez t1, cpu_vram_low // Initial DAS=0 still transfers 65536 bytes.
     nop
     b dma_end
     nop

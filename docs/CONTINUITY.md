@@ -1,3 +1,13 @@
+# 2026-12-06 — RESUME HERE: PR58 ALttP regression PASS; reproducibility check running
+
+**master b6e495f84b615f16922dbc7b897fc297d263d1b0 unchanged; PR58 head150441359cdc799502d9a8cdcb46f214ca2cec87 remains CANDIDATE/draft.** DKC1323→1287VI (-2.721088%); SMW1227→1227VI. **ALttP1861→2861 completed1000→1000VI**, strict RGB/RGBA, PCM/head/DSP/settings/control/guards and progression/FIFO all PASS. Baseline and candidate both1903→2903VI; no extra-throughput claim for this already-capped lab window.
+
+**Last planned private run now:** fresh-state DKC repeat `batch3-io-candidate-dkc1-repeat`, port9309, same exact public source/ELF/template and unchanged full-rate protocol detailed below. Compare first candidate and fresh master. It should reproduce1287VI and strict outputs; any mismatch receives a bounded diagnosis before promotion. No extra game runs or micro-variants are planned after sufficient verification.
+
+**CI:** Build47660764536, USB47660764045, Owners47660764048 SUCCESS; Ares47660763837 still completing. Public normal artifact verified exact to local, production isolation PASS. Once repeat and all exact-head CI pass, update PR58 with concrete receipts, verify master/head, merge under existing Iron authorization, then verify integrated CI/tree/release. No native-N64 performance, whole-library compatibility, continuous DAC or input-latency claim. No merge has happened yet.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR58 SMW regression PASS; ALttP then DKC repeat
 
 **master:** b6e495f84b615f16922dbc7b897fc297d263d1b0 unchanged. **PR58 CANDIDATE:** head150441359cdc799502d9a8cdcb46f214ca2cec87 / treeb02950e2. No runtime changes.

@@ -1,3 +1,15 @@
+# 2026-12-06 — RESUME HERE: PR57 SMW no sustained gain; DKC falsifier next
+
+**master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0` unchanged. **PR57 CANDIDATE:** exact head `fd6b31b82fc10e9829cce3700ab7c0ca2d164796`, draft, not merged. CI in progress; PROFILE build/link proof already PASS. Candidate runtime remains unchanged.
+
+**MEASURED / SMW strict pair:** guest3016→4216, fresh master versus exact public candidate, **1227→1227 virtualVI (0% reduction)**. Strict terminal RGB/RGBA, PCM ring/rotation/head, DSP, settings, non-timing control and guards are exact; complete per-frame progression and presentation FIFO bounds PASS. Baseline VI3076→4303; candidate3060→4287:16 earlier VI were saved before the measured window, not sustained-window FPS gain. Endpoint presentation phase differs by one within the preserved queue bound. The declared approximately2% value screen is NOT met on this workload. Private receipt `batch3/dma/smw-comparison.json`; exact build identities in preceding checkpoint.
+
+**LONG EXPERIMENT immediately next / bounded applicability check:** DKC1 no-input guest120→1320 under the same PR57 ELF/template and pinned unchanged REMOTE harness, label `batch3-mdma-candidate-dkc1-1320`, port9304. Compare with the qualified PR55/tree-equivalent b6 baseline `batch2-dsp-dkc1-1320` (1323VI, same harness/emulator/settings). Its source tree and binaries are identical to master; a fresh repeat is required if a material result/uncertainty needs qualification. Existing private wrapper was verified against exact candidate template/payload. Stop at terminal SyncFull and terminate without resume/detach.
+
+**Decision after DKC:** if no material gain, reject/close PR57 unmerged without adding semaphore hoisting, mode variants or another observer. Do not run ALttP merely to extend a rejected candidate. If DKC shows material improvement and strict equivalence, confirm with a fresh baseline and test ALttP regression before any integration. SMW0% remains disclosed even if another workload improves. No native performance claim or gate closure. Preserve EPC-boundary LAB LIMITATION and unadmitted tag hypotheses already documented below.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR57 candidate SMW comparison launching
 
 **Integrated master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged. **CANDIDATE / draft PR57:** `phase5/mdma-vram-dispatch`, public head `fd6b31b82fc10e9829cce3700ab7c0ca2d164796`, tree `4900510683cde01b4582d9df4a782e0c9f4337dd`, identical to reviewed local `cc02601fcd86ba5fa7bbdfd7ac36c33a2701e8a0`. Public worktree `sodium64-mdma-public`. CI started on exact head. Historical PRs unchanged.

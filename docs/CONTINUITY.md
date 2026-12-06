@@ -1,3 +1,30 @@
+# 2026-12-06 — RESUME HERE: current cost measured; one MDMA dispatch candidate admitted to comparison
+
+**master / gate:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged; M3 / Gate C. **New public PR:** none. Local `phase5/mdma-vram-dispatch` prototype at `sodium64-mdma-dispatch`; only src/dma.S edited so far. Historical open PRs untouched.
+
+## MEASURED / current fine-cost discriminator
+
+Both current-master PROFILE-only runs completed under the previously recorded exact ELF/map/pinned Ares and full settings (APU21/fs0/audio4/precision8/underclock0), fresh saves/no input. Runtime .text55312B verified. Every 60-ordinal ring chunk retained and checked; no loss; terminal stopped receipt followed by parent-owned process termination, no detach/resume.
+
+- DKC1 pre-rsp_frame VBlank ordinals120→1320: **16,044 samples**. cpu_io control280 (1.745%); setup/finish5; reverse0. HDMA224 plus reload2. Source-revalidation total138 (0.86%); complete apu_write8 also138 (0.86%); dispatcher1030; emitter627; generated JIT2366. Source comparison concentrates in480→660, not sustained throughout the window.
+- SMW ordinals3016→4216: **14,713 samples**. cpu_io536 (3.643%); fine range reclassification in progress. Whole APU static3354, generated497, DSP3038; frame/VI wait903.
+- DKC PPU writer regions excluding semaphore guards: VRAM83 (0.517%), OAM156, CGRAM182. Semaphore-region133 includes the normal per-call guard as well as actual waiting. EPC does not identify a writer's caller, channel or DMA mode.
+- Local complete captures: `private-lab/results/batch3-profile-dkc1-1320` and `batch3-profile-smw-4216`; matching ELF/map, raw rings, aggregate EPCs, invocation and terminal receipts retained privately. CPU raw-to-window reconstruction verified for DKC. Public continuity contains aggregates only, no commercial ROM/wrapper/payload hashes or raw game material.
+
+**Authority:** current instrumented Ares EPC attribution, not native milliseconds/FPS, not an unsampled timing control, and not image/audio validation. Frame ordinal phase differs from REMOTE retired checkpoints. Emulator instruction scheduling and profiler fences limit transfer to hardware. Do not convert sample count×interval into N64 frame budget.
+
+## DECISIONS / bounded next variable
+
+**NOT ADMITTED:** unchanged-value tag suppression and never-compiled-group tag guards. DKC whole write/revalidation cost is small; SMW fine classification will check for a contrary signal. Existing512 live-group flags mark block starts only; a conservative start+end publication extension could cover source spans, but a guard costs6 instructions versus9 current metadata instructions on unmarked groups and14 on marked groups, plus compile/reset work. No measured cold-write fraction. Preserve this finding; do not implement from a supposed free five-instruction saving. Stable-poll fusion also remains unadmitted without guest-PC/epoch and exact event evidence.
+
+**CANDIDATE / one direct falsifier:** dispatch-only MDMA A→B modes1/5 with BBAD18. Every original source bus read, byte-level A1/DAS update, bank wrap, guest-cycle debit, VRAM writer/translation/dirty mark and semaphore access remains. Linked prototype confirms control37→12 instructions/byte; direct-VMAIN ready-semaphore writer remains27, combined64→39. This is a path instruction count, not39% FPS. Current cpu_io samples include all A→B MDMA; admitted fraction is UNKNOWN. SMW share supports one bounded representative comparison; DKC alone does not establish a large opportunity.
+
+Do not build another call-frequency observer: the existing REMOTE candidate-versus-master comparison will directly falsify the value hypothesis. Require directed linked differential proof (odd/zero65536/steps/bank wrap/VMAIN/multichannel/fallback, caller ABI and negative controls), independent review, then exact-source normal/REMOTE builds. Predeclare approximately **2% virtual-VI reduction in an uncapped representative window**, strict existing image/PCM/DSP comparison, and no material regression elsewhere as the value screen. No native gain is claimed by passing it. If it fails, park without iterating tiny dispatch variants. Semaphore hoisting remains a separate unimplemented hypothesis.
+
+**Immediate action:** finish candidate proof/review; checkpoint exact source/ELF/wrappers privately before REMOTE DKC/SMW/ALttP runs. Use qualified master-equivalent PR55 baseline receipts or repeat when needed to resolve concrete timing/visual risk. SMK visual self-control limitation remains UNKNOWN and must not be relabelled a candidate PASS. Do not reopen PR52/54/56 or cached-dispatch/inline-RAM ideas.
+
+---
+
 # 2026-12-06 — RESUME HERE: current master EPC discriminator launching
 
 **master/phase:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, M3/Gate C, unchanged. **PR:** none new. **Local candidate work:** `phase5/mdma-vram-dispatch`, worktree `sodium64-mdma-dispatch`, bounded dispatch-only prototype under investigation; no promotion. Keep every existing VRAM writer/semaphore access. A separately proved one-wait-per-channel idea is not part of this first variable.

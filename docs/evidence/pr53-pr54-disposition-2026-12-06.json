@@ -1,0 +1,184 @@
+{
+  "schema": 1,
+  "date": "2026-12-06",
+  "project": "ironangelo/sodium64",
+  "integrated_master": "159f738b706e8bb42ba7f47cd68c63ebc57b2ee0",
+  "pr53": {
+    "state": "MERGED-CONSUMED",
+    "head": "1db585c0ddb0e18615db970c24abc64f11742f29",
+    "merge": "159f738b706e8bb42ba7f47cd68c63ebc57b2ee0",
+    "tree": "27f7bf376c0a08a06010118cc878c69c08346230",
+    "native_evidence": "docs/evidence/integration-spc700-source-revalidation-2026-11-18.json",
+    "native_dkc1_guest_frames_per_second": {
+      "before": 51.02,
+      "after": [
+        56.21,
+        56.22
+      ],
+      "new_physical_measurement_this_session": false
+    },
+    "exact_head_ares": {
+      "run": 44395527078,
+      "attempt": 2,
+      "conclusion": "success",
+      "matrix_artifact": 15969059487,
+      "artifact_sha256": "4be932dce100653c2947c66fb95f3fef5af2a27e9bc3c2d8a9b41924ebdc7b30"
+    },
+    "independent_review": {
+      "builds_passed": 3,
+      "existing_suites_passed": 16,
+      "source_mutations_rejected": 39,
+      "restored_sources_reused": 39,
+      "source_spans": [
+        4,
+        17,
+        18
+      ],
+      "rsp_sections_unchanged": true
+    },
+    "local_original_ares_matrix_cases_passed": 8,
+    "master_runs": [
+      47607106965,
+      47607107029,
+      47607106964,
+      47607106966,
+      47607106951,
+      47607106914,
+      47607106939
+    ],
+    "master_all_seven_families": "success",
+    "rolling_release": {
+      "download_verified": true,
+      "normal_rom_sha256": "4bffd50e88d3a8626d8bfa7e3731ce6af6f8240cf2fb21a5e7be9a7cd0b73ba2",
+      "matches_native_tested_candidate": true
+    }
+  },
+  "pr54": {
+    "state": "DEFERRED_NOT_MERGED",
+    "disposition": "Close and retain branch/evidence. Correctness gates passed; material representative performance benefit was not established.",
+    "head": "fc35a350bf23ccab61b50ce02039feeb23c468fd",
+    "parent": "159f738b706e8bb42ba7f47cd68c63ebc57b2ee0",
+    "tree": "777c8dc3234cf7afd54997cbcadbf5405f38db58",
+    "local_review_commit_same_tree": "10026c6d1cfd1f0b29cdc6f9368a56ceea9d33f5",
+    "hypothesis": "Reuse one DSP voice base to remove repeated address formation without changing arithmetic or ordered memory transactions.",
+    "host_differential": {
+      "paired_cases": 4096,
+      "decode_envelope_instructions": [
+        1933023,
+        1853287
+      ],
+      "regular_envelope_instructions": [
+        933992,
+        880744
+      ],
+      "data_addresses_width_values_order_equal": true,
+      "pcm_ring_equal": true,
+      "registers_equal_except_internal_return_address": true,
+      "negative_controls_rejected": 3
+    },
+    "independent_review": {
+      "executions": 1224,
+      "reads_equal": 81542,
+      "writes_equal": 23743,
+      "ai_submissions_equal": 9,
+      "negative_controls_rejected": 2,
+      "changed_loaded_bytes": 446,
+      "changed_scope": "DSP sample/decode hot path only"
+    },
+    "ci": {
+      "all_triggered_families": "success",
+      "runs": [
+        47608108492,
+        47608108503,
+        47608108554,
+        47608108666,
+        47608105795
+      ],
+      "ares_matrix_artifact": 15970327377,
+      "artifact_sha256": "2260cce18e15f9d357ce7fbeaf6976ff3641e8c7a139b994ee400a650f189853"
+    },
+    "private_lab": {
+      "ares_commit": "17813a3ccda21ab9bd45f09bfc2f91196dbf50ff",
+      "cpu": "R4300 JIT",
+      "rsp": "interpreter",
+      "rdp": "paraLLEl-RDP / lavapipe",
+      "settings": {
+        "apu_clock": 21,
+        "frameskip": 0,
+        "audio": 4,
+        "precision": 8
+      },
+      "hook": "retired-frame pre-enqueue bridge",
+      "native_fps_measured": false,
+      "commercial_roms_or_raw_captures_published": false,
+      "comparisons": [
+        {
+          "workload": "SMW",
+          "guest_start": 240,
+          "guest_end": 600,
+          "virtual_vi_elapsed": [
+            372,
+            370
+          ],
+          "virtual_vi_reduction_percent": 0.5376344086021505,
+          "terminal_rgb_rgba_pcm_head_dsp_equal": true
+        },
+        {
+          "workload": "DKC1",
+          "guest_start": 120,
+          "guest_end": 1320,
+          "virtual_vi_elapsed": [
+            1305,
+            1296
+          ],
+          "virtual_vi_reduction_percent": 0.6896551724137931,
+          "terminal_rgb_rgba_pcm_head_dsp_equal": true
+        },
+        {
+          "workload": "SMW",
+          "guest_start": 3016,
+          "guest_end": 4216,
+          "virtual_vi_elapsed": [
+            1234,
+            1232
+          ],
+          "virtual_vi_reduction_percent": 0.1620745542949757,
+          "terminal_rgb_rgba_pcm_head_dsp_equal": true
+        }
+      ],
+      "first_600_frame_trace_repeats_in_long_boot": {
+        "baseline": true,
+        "candidate": true
+      },
+      "presentation_phase": {
+        "initial_strict_comparison": "SMW presentations 599 vs 598 at equal guest/render 600",
+        "source_explanation": "Bridge precedes enqueue; pending ready buffers = render - 1 - presentations",
+        "full_traces_consecutive_guest_render": true,
+        "queue_bounds": [
+          0,
+          1
+        ],
+        "timing_observations_retained": true,
+        "no_physical_scanout_or_input_latency_claim": true
+      }
+    },
+    "decision_reason": "The most representative SMW window showed only 2 fewer virtual VI in 1234 (0.162%), far below the initial ~0.92–1.27% structural estimate and the exploration target. DKC1's bounded 0.69% lab signal is insufficient to establish a substantial global/native win. Do not chain small variants or merge from instruction counts alone.",
+    "reopen_only_if": "A later already-justified representative/hardware milestone provides sufficiently precise evidence of useful benefit; do not schedule hardware solely for this micro-optimization."
+  },
+  "terminal_capture_proof": {
+    "state": "VALIDATED_BOUNDED",
+    "positive": "SyncFull completes",
+    "negative": "PipeSync rejected despite CURRENT == END",
+    "original_fixture_partial_pixels": 256,
+    "partial_pixels_match": 256,
+    "negative_pixel_mutants_rejected": 2,
+    "guest_resumed_after_probe": false,
+    "scope": "Pinned-Ares terminal GPU completion/readback plus a partial original-fixture oracle; not full-game/reference fidelity or native timing."
+  },
+  "limitations": [
+    "No new physical N64 run in this session.",
+    "Frame-bridge debugger stops perturb the lab; VI ratios are not native FPS.",
+    "Endpoint PCM equality is not continuous DAC recording.",
+    "Current baseline fidelity debts and enhancement-chip scope remain open; no 60-FPS-all-games claim."
+  ]
+}

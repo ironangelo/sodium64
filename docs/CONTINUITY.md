@@ -1,3 +1,17 @@
+# 2026-12-06 — RESUME HERE: PR58 SMW regression PASS; ALttP then DKC repeat
+
+**master:** b6e495f84b615f16922dbc7b897fc297d263d1b0 unchanged. **PR58 CANDIDATE:** head150441359cdc799502d9a8cdcb46f214ca2cec87 / treeb02950e2. No runtime changes.
+
+**MEASURED:** DKC1323→1287VI (-2.721088%) remains the positive value result. SMW3016→4216 is **1227→1227VI**, strict image/PCM/head/DSP/settings/control/guards and FIFO/progression all PASS. Candidate saves2VI before that SMW measurement window only; do not advertise sustained SMW gain. Fresh master controls reproduce both baseline workloads exactly.
+
+**Public build verified:** PR58 normal artifact15992403086, ZIP SHA e5609e91bc37b4ca077f596d9926c9d5b32b745cd37f247eede8c580ef0e235f. Download/CRC and candidate ELF match PASS:2a36c4297597a95568a39cc8515b4fc7eb9085d599c6c1863fc543d024357576; normal ROM2ad3c6ca44779c82137481afacdc56bbea800c8c87725a98be4ac0057e372122. Production isolation has no laboratory symbols or leases. CI's PR merge ref5c53b01b is not a master integration. Build/USB/Owners successful; Ares qualification still to confirm.
+
+**LONG EXPERIMENT now:** exact same source/REMOTE identities/protocol recorded below, ALttP1861→2861 label `batch3-io-candidate-alttp-2861`, port9308. Compare qualified PR55/tree-equivalent master control1000VI. Then the already-recorded fresh DKC repeat label `batch3-io-candidate-dkc1-repeat`, port9309, if ALttP has no blocking mismatch. No input, quality full, terminal SyncFull/stop/owned termination. A strict mismatch blocks promotion. No native-FPS/continuous-audio/input-latency/full-library claim.
+
+**Persistent measurement finding:** `docs/evidence/ares-jit-epc-boundary-2026-12-06.json` added on continuity at1502c0a9; exact pinned-source explanation, observed EPC concentrations and withdrawn cost ceilings retained. No new profiler or target diagnostics.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR58 DKC value screen passed; regression runs next
 
 **master/gate:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged; M3/Gate C. **PR58 CANDIDATE**, head `150441359cdc799502d9a8cdcb46f214ca2cec87`, treeb02950e2; runtime frozen. PR57 closed/unmerged. No historical PR changes.

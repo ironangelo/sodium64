@@ -1,0 +1,216 @@
+{
+  "date_local": "2026-12-06",
+  "classification": "REJECTED / CLOSED UNMERGED",
+  "pr": 57,
+  "url": "https://github.com/ironangelo/sodium64/pull/57",
+  "master_unchanged": "b6e495f84b615f16922dbc7b897fc297d263d1b0",
+  "head": "fd6b31b82fc10e9829cce3700ab7c0ca2d164796",
+  "tree": "4900510683cde01b4582d9df4a782e0c9f4337dd",
+  "branch": "phase5/mdma-vram-dispatch",
+  "hypothesis": "Direct MDMA dispatch for A-to-B modes1/5 BBAD18, preserving every byte and complete VRAM writers/semaphore",
+  "linked_proof": {
+    "variants": [
+      "normal",
+      "PROFILE",
+      "HW_PROFILE",
+      "REMOTE"
+    ],
+    "paired_cases_per_variant": 1048,
+    "source_reads_per_variant": 80247,
+    "mutants_rejected": [
+      "high_calls_low",
+      "source_bank_carry",
+      "missing_low_semaphore"
+    ],
+    "normal_text_delta_bytes": 160,
+    "remote_text_delta_bytes": 160,
+    "new_runtime_state": false,
+    "rsp_payloads_four_4096_bytes_equal": true,
+    "normal_data_owners_fixed": 316,
+    "remote_data_owners_shift_bytes": 160,
+    "remote_non_dma_objects_byte_identical": 25
+  },
+  "instruction_slope": {
+    "generic_dispatch": 37,
+    "candidate_dispatch": 12,
+    "unchanged_direct_ready_writer": 27,
+    "meaning": "architectural instructions per admitted byte, not cycles/FPS"
+  },
+  "conditions": {
+    "apu_clock": 21,
+    "frameskip": 0,
+    "audio_set": 4,
+    "precision_set": 8,
+    "underclock": 0,
+    "environment": "pinned Ares17813a3 R4300 JIT + RSP interpreter, paraLLEl-RDP/lavapipe",
+    "mode": "REMOTE=1",
+    "input": "none",
+    "initial_saves": "fresh"
+  },
+  "comparisons": [
+    {
+      "workload": "smw",
+      "status": "ENDPOINT_EQUIVALENT",
+      "source_shas": [
+        "b6e495f84b615f16922dbc7b897fc297d263d1b0",
+        "fd6b31b82fc10e9829cce3700ab7c0ca2d164796"
+      ],
+      "elf_sha256": [
+        "cc7860d139d3446c2dc27e4ea0ac122d0a7f5a98d931575461650651bdf9e9c9",
+        "09ec29def0bd94fb61b2268e468f2c7734f50b27491bad6c44d9251d92cf5d14"
+      ],
+      "windows_baseline_candidate": [
+        {
+          "guest_start": 3016,
+          "guest_end": 4216,
+          "guest_frames": 1200,
+          "vi_start": 3076,
+          "vi_end": 4303,
+          "virtual_vi_elapsed": 1227,
+          "completed_guest_frames_per_60_virtual_vi": 58.67970660146699
+        },
+        {
+          "guest_start": 3016,
+          "guest_end": 4216,
+          "guest_frames": 1200,
+          "vi_start": 3060,
+          "vi_end": 4287,
+          "virtual_vi_elapsed": 1227,
+          "completed_guest_frames_per_60_virtual_vi": 58.67970660146699
+        }
+      ],
+      "virtual_vi_reduction_percent": 0,
+      "all_existing_checks_pass": true,
+      "presentation_observations": [
+        {
+          "end_presentations": 4215,
+          "pending_at_end_before_enqueue": 0,
+          "pending_min": 0,
+          "pending_max": 1,
+          "queue_and_monotonicity_valid": true
+        },
+        {
+          "end_presentations": 4214,
+          "pending_at_end_before_enqueue": 1,
+          "pending_min": 0,
+          "pending_max": 1,
+          "queue_and_monotonicity_valid": true
+        }
+      ]
+    },
+    {
+      "workload": "dkc1",
+      "status": "ENDPOINT_EQUIVALENT",
+      "source_shas": [
+        "9f75a59daa26cf34a68e79cbcc1bca1074daa8c2",
+        "fd6b31b82fc10e9829cce3700ab7c0ca2d164796"
+      ],
+      "elf_sha256": [
+        "cc7860d139d3446c2dc27e4ea0ac122d0a7f5a98d931575461650651bdf9e9c9",
+        "09ec29def0bd94fb61b2268e468f2c7734f50b27491bad6c44d9251d92cf5d14"
+      ],
+      "windows_baseline_candidate": [
+        {
+          "guest_start": 120,
+          "guest_end": 1320,
+          "guest_frames": 1200,
+          "vi_start": 166,
+          "vi_end": 1489,
+          "virtual_vi_elapsed": 1323,
+          "completed_guest_frames_per_60_virtual_vi": 54.42176870748299
+        },
+        {
+          "guest_start": 120,
+          "guest_end": 1320,
+          "guest_frames": 1200,
+          "vi_start": 159,
+          "vi_end": 1458,
+          "virtual_vi_elapsed": 1299,
+          "completed_guest_frames_per_60_virtual_vi": 55.42725173210162
+        }
+      ],
+      "virtual_vi_reduction_percent": 1.814058956916098,
+      "all_existing_checks_pass": true,
+      "presentation_observations": [
+        {
+          "end_presentations": 1319,
+          "pending_at_end_before_enqueue": 0,
+          "pending_min": 0,
+          "pending_max": 1,
+          "queue_and_monotonicity_valid": true
+        },
+        {
+          "end_presentations": 1319,
+          "pending_at_end_before_enqueue": 0,
+          "pending_min": 0,
+          "pending_max": 1,
+          "queue_and_monotonicity_valid": true
+        }
+      ]
+    }
+  ],
+  "baseline_control": {
+    "workload": "SMW3016–4216",
+    "source_trees_equivalent": true,
+    "byte_identical_elf": true,
+    "vi_elapsed": [
+      1227,
+      1227
+    ],
+    "all_existing_checks_pass": true
+  },
+  "screen": {
+    "predeclared": "approximately2% reduction of virtual VI in an uncapped representative window, strict outputs and no material regression",
+    "decision": "SMW0%, DKC1.8141%; insufficient material sustained benefit for this batch. Positive DKC observation retained; no rounding up. No further variants or ALttP/hardware expansion.",
+    "semantic_fault_demonstrated": false,
+    "native_performance_ceiling_demonstrated": false
+  },
+  "ci": [
+    {
+      "name": "Profiling Memory Owners",
+      "run_id": 47658354853,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/ironangelo/sodium64/actions/runs/47658354853"
+    },
+    {
+      "name": "Build and Validate",
+      "run_id": 47658354965,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/ironangelo/sodium64/actions/runs/47658354965"
+    },
+    {
+      "name": "Native USB Bench Contracts",
+      "run_id": 47658354864,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/ironangelo/sodium64/actions/runs/47658354864"
+    },
+    {
+      "name": "Ares Profile Validation",
+      "run_id": 47658354851,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/ironangelo/sodium64/actions/runs/47658354851"
+    }
+  ],
+  "public_artifact": {
+    "id": 15990744649,
+    "zip_sha256": "04a1fac30cd200e34328922dc5ddfd0efb4aba03e7d66ab0399b83c4999fe3fc",
+    "normal_elf_sha256": "d15d4e48bd8aca614b5c304f11331e48f2f8055587a244ebfa63dcac310adac6",
+    "normal_rom_sha256": "9977d050cd560545f09ca27dbc34d40ccb7b2e427fab2713e0d9a7908deafaeb",
+    "crc_verified": true,
+    "elf_matches_reviewed_candidate": true,
+    "production_isolation": "PASS",
+    "pr_merge_ref_commit": "f1a56b5d301f589d9a73d72ff7e9810b8a033294",
+    "note": "GitHub PR merge-ref build is not an integration into master"
+  },
+  "lab_limitations": [
+    "Current PROFILE EPC hits are biased by Ares R4300 JIT block/branch-boundary interrupt delivery; no fine causal time share or hard savings ceiling.",
+    "REMOTE debugger boundaries and linked data layout differ from normal production.",
+    "Virtual VI ratios are not native N64 FPS.",
+    "Terminal image and bounded PCM/DSP equality is not whole-game fidelity, continuous DAC or input-latency certification.",
+    "No commercial ROM, wrapper, payload hash, image/PCM hash or raw game capture is published."
+  ]
+}

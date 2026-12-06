@@ -1,3 +1,19 @@
+# 2026-12-06 — RESUME HERE: F-Zero discovery measured; DSP timer hypothesis admitted locally
+
+**master unchanged887eb29549031f755e43b41c64f2cb1a481c7f46 / M3 Gate C.** No new PR or production mutation. Historical PRs untouched.
+
+**MEASURED F-Zero:** terminalguest2400 shows attract race (PUSH START/car/speed/lap HUD). Window1200→2400 completes1200guest in **1651virtualVI**; VI at0/600/1200/1800/2400 =0/652/1349/2144/3000. Fullsettings, completeguest==render trace, FIFO bounds, terminalSyncFull, guards and rawcapturehashes PASS.69 observed colors, nonzero PCM. One capture does not establish repeatability or full-window gameplay. Mode7 ground/scenery appearance requires an independent reference; do not declare a specific renderer cause. Private run `batch4-master-fzero-2400`, summary `batch4/corpus/fzero-2400-summary.json`.
+
+**HYPOTHESIS admitted for one bounded local candidate:** DSP `update_step` divides a bounded numerator by one of32 timer periods. Independent scalar domain check covers983040(timer×rate) pairs with maximum numerator63487; a128B reciprocal table and exact integer multiply sequence may preserve quotient/remainder/next step while eliminating division. New branch `phase5/dsp-step-reciprocal`, worktree `sodium64-dsp-step-reciprocal`, still baseline887 until implementation. APU agent owns runtime plus a linked directed/exhaustive proof using existing runner; root owns CI/Git/emulators. Require linked semantics, HI/LO/register/voice/noise/wrap behavior and meaningful negative controls; inspect binary layout and exact instruction/cycle assumptions. Domain arithmetic alone is not a runtime or performance proof. Stop rather than tune variants if a small representative comparison does not show worthwhile benefit; no DSP sample skipping/clock/quality change. R50 full-DSP backend is a separate historical rejection, not evidence for this proposal.
+
+**Source OPEN QUESTION / compatibility:** All-Stars2.5MiB and Metroid3MiB wrappers are shorter than the declared4MiB guest mapping. Read-only source counterexamples show missing mirrored addresses can reach beyond the N64 payload. This does NOT show the games execute those reads, explain Welcome freeze, or establish an FPS effect. Investigate a bounded synthetic memory oracle before admitting any converter fix. RSP unchanged-TILE_TABLE publication and DSP1 normalization remain unpriced reserves, not implementations.
+
+**LONG EXPERIMENT next:** exactmaster REMOTE191f890… / same pinned lab/protocol as below, All-Stars+World fresh no-input terminalguest600, label `batch4-master-allstars-600`, port9321. Question is observed boot state, not refutation of the historical Welcome freeze unless that scene is actually reached. Freshsave/fullsettings/terminalSyncFull thenownedtermination. If menu/title only, define a deterministic input route before gameplay claims. Subsequent planned no-input discovery endpoints are Metroid2400 and UMK32400, one emulator at a time, adapting only when observed state requires it.
+
+**Coverage artifact:** private `batch4/corpus/CORPUS_AUDIT.md` + `corpus_status.json` covers all10 with evidence/unknowns. Seven base-system titles + partialDSP1 SMK; SA1/GSU absent. No current independent commercial SNES oracle executable was found (local Ares build is N64-only); source files are not executed reference evidence. No new reference emulator installed.
+
+---
+
 # 2026-12-06 — RESUME HERE: batch4 corpus-wide performance admission; F-Zero discovery launching
 
 **Iron's current direction:** continue one hypothesis/PR, pursue shared FPS gains and each of the ten supplied games' specific deficiencies, preserve visual/audio/timing quality; integrate only qualified improvements. Historical open PRs untouched unless new evidence justifies them.

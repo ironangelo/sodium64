@@ -1,3 +1,17 @@
+# 2026-12-06 — RESUME HERE: PR57 rejected below value screen; master unchanged
+
+**Phase / master:** M3/Gate C; `b6e495f84b615f16922dbc7b897fc297d263d1b0`. **PR57 REJECTED / CLOSED UNMERGED:** head `fd6b31b82fc10e9829cce3700ab7c0ca2d164796`, branch `phase5/mdma-vram-dispatch` retained. No change to historical open PRs or production master. PR disposition includes positive and null results without rounding.
+
+**MEASURED direct comparisons:** SMW3016→4216 **1227→1227VI (0%)**; DKC1 120→1320 **1323→1299VI (1.8141% reduction)**. Both strict terminal image/PCM/head/DSP/settings/control/guards and complete progression/FIFO checks PASS. DKC control is qualified PR55/tree-equivalent master, identical ELF/template. Fresh master SMW self-control exactly reproduces prior timing/output. SMW16VI gain occurred before the measured window. DKC's positive result is below2% and does not rescue the zero sustained SMW result under the declared approximately2% value screen. No native gain/final compatibility claim.
+
+**Decision:** do not integrate this dispatch candidate, do not extend it with semaphore hoisting/extra modes/micro-variants; do not run ALttP merely to enlarge the rejected candidate. The result is not a semantic rejection or a measured universal/native ceiling. All four linked build variants pass1048cases/80247 source reads/3mutants. Public Build47658354965, USB47658354864 and Owners47658354853 PASS; Ares47658354851 still running at closure. Root will preserve final CI and evidence once complete. Normal text+160B, data addresses stable; REMOTE text/data owners shift160B, unchanged payload sizes;4RSP payloads identical.
+
+**Private evidence:** `batch3/dma/{smw-comparison,dkc1-comparison,master-smw-self-control}.json`, candidate and baseline capture directories listed below. No commercial data/hashes/raw captures in public GitHub. Existing EPC-boundary bias correction remains active; don't reinterpret sampled PC frequencies as causal savings ceilings.
+
+**Next bounded admission inquiry (read-only, not another implementation):** the previously parked known-I/O backing-read elimination had native SMW0.043% but no recovered DKC result. Current DKC and SMW differ greatly in I/O-entry hit patterns, though those hits are not timing percentages. Ask whether the exact old af090778 runtime and276-case proof can be recovered in one bounded local/git/GitHub attempt and reused without RAM-path tax. If missing or requiring broad new machinery, stop; no repeated recovery/profiler project. Any renewed implementation must explicitly be a distinct-workload falsifier, preserve timer/read-clear/cycle/fallback contracts, and clear the same value/strict-output gates. No polling skip, source-tag guard or broader JIT work is admitted.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR57 SMW no sustained gain; DKC falsifier next
 
 **master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0` unchanged. **PR57 CANDIDATE:** exact head `fd6b31b82fc10e9829cce3700ab7c0ca2d164796`, draft, not merged. CI in progress; PROFILE build/link proof already PASS. Candidate runtime remains unchanged.

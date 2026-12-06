@@ -1,3 +1,19 @@
+# 2026-12-06 — RESUME HERE: PR57 candidate SMW comparison launching
+
+**Integrated master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged. **CANDIDATE / draft PR57:** `phase5/mdma-vram-dispatch`, public head `fd6b31b82fc10e9829cce3700ab7c0ca2d164796`, tree `4900510683cde01b4582d9df4a782e0c9f4337dd`, identical to reviewed local `cc02601fcd86ba5fa7bbdfd7ac36c33a2701e8a0`. Public worktree `sodium64-mdma-public`. CI started on exact head. Historical PRs unchanged.
+
+**VALIDATED lower-level scope:**1048 linked pairs/80247 source reads/three emitted mutants; final test compares s2 and caller state. Normal/REMOTE proof PASS; all four build flavors compile; hooks cover normal/PROFILE/HW_PROFILE/REMOTE in CI. Only production diff is dispatch in dma.S. Every existing writer/semaphore/source read and per-byte bookkeep/cycle debit retained. No native gain or whole-game fidelity claimed.
+
+**MEASURED baseline repeat:** `batch3-mdma-master-smw-4216` completed terminal SyncFull under exact master REMOTE. Compared with qualified PR55/tree-equivalent prior baseline: virtualVI1227→1227 for guest3016→4216; strict image/PCM/head/DSP/settings/control/FIFO checks all PASS. ELF/template identical. Fresh master now provides the paired control.
+
+**LONG EXPERIMENT immediately next:** PR57 exact public head SMW3016→4216, no input/fresh saves, full settings, label `batch3-mdma-candidate-smw-4216`, port9303, unchanged pinned Ares/REMOTE observer/plan/supervisor. ELF SHA256 `09ec29def0bd94fb61b2268e468f2c7734f50b27491bad6c44d9251d92cf5d14`; map `baaf97fdcebff28d4594053fe8b91116f1e8603ce150ef1b4b2a07b34e64b574`; template `6d5f1670e7a9ac6fad3bbfd0af54e6bdbe213a2882eebae1591a00d4df3c9832`. Public rebuild byte-identical to local reviewed runtime. Three private wrappers (SMW/DKC/ALttP) freshly generated with official converter; exact template/payload checks passed; private hashes remain private.
+
+**DECISION:** unchanged strict comparator first. If equivalent and material (about2% virtualVI reduction in an uncapped representative window), test DKC/ALttP regression scope and exact-head CI before promotion. If small/null, bounded second already-planned workload may disambiguate applicability, then reject/park without dispatch variants. Any image/PCM/state regression blocks promotion. Stopped terminal protocol includes no guest resume/detach. Wholegame/audio latency and real-N64 cache/bus/performance remain unmeasured.
+
+**Interpretation correction remains active:** purePROFILE DKC16044/SMW14713 samples are valid PC-hit streams, but Ares JIT block-boundary delivery biases function attribution. Fine shares are not causal time or hard savings envelopes; zero hits in a tag sequence do not show free execution. Tags/poll-fusion remain unadmitted for lack of priced evidence. Do not build another profiler or reuse the withdrawn ceiling.
+
+---
+
 # 2026-12-06 — RESUME HERE: EPC interpretation corrected; direct MDMA comparison begins
 
 **master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged. **Candidate:** local `phase5/mdma-vram-dispatch`, runtime+test commit95d6a47; final test/CI-hook commit pending, no source mutation during a labelled runtime run. New public PR not yet opened. M3/Gate C; performance investigation authorized by Iron.

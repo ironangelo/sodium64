@@ -1,3 +1,15 @@
+# 2026-12-06 — RESUME HERE: integrated normal build and rolling release verified
+
+**master887eb29549031f755e43b41c64f2cb1a481c7f46 / PR58 MERGED-CONSUMED**; qualified tree b02950e2 unchanged. Build47662233826 / USB47662233833 / Owners47662233701 SUCCESS. **Ares47662233673 and APU Cycle And Span47662233664 still run**; their observed active steps are workload matrix and dynamic cycle/span proof. No local emulator remains running.
+
+**VALIDATED publication:** exact-master normal artifact15993091320 ZIP SHA a9fd017d21cfada0449f66de48333c68b5a6bbf3c718bb5a1746287bb79ff2ad downloaded/CRC checked; ELF2a36c4297597a95568a39cc8515b4fc7eb9085d599c6c1863fc543d024357576, normal ROM2ad3c6ca44779c82137481afacdc56bbea800c8c87725a98be4ac0057e372122, map and converter byte-identical to qualified PR artifact; production isolation PASS. Rolling release471264655 / asset841298248 downloaded/CRC checked; ZIP97bb51d49faa1c4b30ceb2b375ce9a1f5c2ef0963159a81fe1d366c2e8b83f35 matches GitHub digest, contains only normal ROM and converter, both exact to master artifact. Release tag resolves to actual master887eb295. Private receipts in batch3/public-ci/master-{build,release}-inspection.json.
+
+**NEXT ADMISSION (after finishing these gates):** no new CPU/RSP candidate was judged mature from the current evidence. Preserve M3/Gate C priorities: SMW iris/window/color math, ALttP rain/tree compositor, cadence/audio. Historical native compositor Setup/Math receipt `docs/evidence/integration-pr32-setup-math-budget-2026-11-17.json` places84.12% of sampled CPU renderer-wait in the combined phase, NOT a partition between arithmetic/DMA/contention or a measurement of current master. A future grouped milestone HW_PROFILE capture on a defined commercial route should distinguish CPU work, renderer wait and VI wait before choosing another architecture; exact SHA/ELF/map/settings/warmup/windows/sample authority required. This is a recommended measurement, not a blanket block on further software research or a hardware request this turn. Ares fine EPC shares cannot supply that missing native cost. Do not reopen PR57 variants or the already rejected Mode7/dirty-VRAM/Main-only/HALF/paired-row avenues without new evidence.
+
+**Immediate closure:** wait for two remaining exact-master gates, inspect their artifacts, update final public PR58 disposition and this resume point, finalize private report/bundle, verify all saved identities. DKC2.721088% virtualVI reduction repeated; SMW/ALttP unchanged; limitations and no-native-FPS claim remain as below.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR58 MERGED-CONSUMED; integrated CI running
 
 **master `887eb29549031f755e43b41c64f2cb1a481c7f46`**, merged PR58 with expected-head guard. **Verified integrated tree `b02950e2a0aa716058335c960ee1e6200a9894cb` exactly equals qualified candidate** head150441359cdc799502d9a8cdcb46f214ca2cec87. PR58 MERGED-CONSUMED; PR57 remains REJECTED/CLOSED and excluded. No historical PR changes. M3/Gate C remains open.

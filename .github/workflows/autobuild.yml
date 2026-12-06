@@ -54,6 +54,9 @@ jobs:
       - name: Check RSP branch delay slots
         run: python3 scripts/check_rsp_branch_delay_slots.py build/src/rsp_main.elf build/src/rsp_mode7.elf
 
+      - name: Execute Mode7 character reuse contract
+        run: python3 scripts/test_mode7_character_reuse.py build/src/rsp_mode7.elf --json-output mode7-character-normal.json
+
       - name: Check production build isolation
         run: |
           python3 scripts/check_release_package.py \
@@ -116,6 +119,9 @@ jobs:
 
       - name: Check profiling RSP branch delay slots
         run: python3 scripts/check_rsp_branch_delay_slots.py build/src/rsp_main.elf build/src/rsp_mode7.elf
+
+      - name: Execute profiling Mode7 character reuse contract
+        run: python3 scripts/test_mode7_character_reuse.py build/src/rsp_mode7.elf --json-output mode7-character-profile.json
 
       - name: Record profiling build metrics
         run: |

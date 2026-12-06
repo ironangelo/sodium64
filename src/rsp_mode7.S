@@ -645,15 +645,14 @@ next_tile7:
     lw t0, MODE7_BOUNDS + 0
     sra t1, t8, 11
     add t2, t0, t8
-    sra t0, t2, 11
-    sub s8, t1, t0
+    sra a0, t2, 11
+    sub s8, t1, a0
 
     // Calculate how many tiles wide the texture should be
     lw t0, MODE7_BOUNDS + 4
     add t3, t0, t8
     sra t0, t3, 11
-    sub v0, t0, t1
-    add v0, v0, s8
+    sub v0, t0, a0
     blt v0, 4, calc_tofs
     addi v0, v0, 1
     li v0, 4 // Max
@@ -663,15 +662,14 @@ calc_tofs:
     lw t0, MODE7_BOUNDS + 8
     sra t1, t9, 11
     add t4, t0, t9
-    sra t0, t4, 11
-    sub gp, t1, t0 // Offset T
+    sra a0, t4, 11
+    sub gp, t1, a0 // Offset T
 
     // Calculate how many tiles high the texture should be
     lw t0, MODE7_BOUNDS + 12
     add t5, t0, t9
     sra t0, t5, 11
-    sub v1, t0, t1
-    add v1, v1, gp
+    sub v1, t0, a0
     blt v1, 4, check_wrap
     addi v1, v1, 1
     li v1, 4 // Max
@@ -695,10 +693,9 @@ check_wrap:
 
 set_texels:
     // Update the amount of texels the RDP should load to TMEM
-    sll t1, v1, 7
-    addi t1, t1, -1
+    sll t1, v1, 19
+    addi t1, t1, -0x1000
     lw t0, LDBLK_BITS
-    sll t1, t1, 12
     or t0, t0, t1
     sw t0, RDP_TILE7 + 20
 
@@ -751,6 +748,10 @@ entry_row:
     andi a3, t3, 0x6 // DMA offset
     move t5, v0 // Row width
     sll t3, v1, 8 // Texture size
+    // Reuse only consecutive characters within this output texture. Map
+    // loading is finished; t6 no longer owns M7SEL's wrap flags. Reset here
+    // after all multiply/bounds work, which may overwrite v00/v01.
+    li t6, -1
 
 next_subrow:
     // Move to the next row within the texture
@@ -765,10 +766,13 @@ next_subtile:
     sll t1, v1, 4
     add t0, t0, t1
     add t0, t0, a3
-    lbu t6, SCRN_DATA + 1(t0)
+    lbu a1, SCRN_DATA + 1(t0)
 
-    // Load the tile's character data from VRAM
+    // v00..v07 retain the last character after SPV. The frame's VRAM
+    // snapshot is immutable, and this inner loop calls no vector helper.
+    beq a1, t6, mode7_character_ready
     li a0, CHAR_DATA
+    move t6, a1
     lw a1, VRAM_ADDRS
     sll t0, t6, 7
     add a1, a1, t0
@@ -785,6 +789,7 @@ next_subtile:
     lqv $v06, 0, 0x60, a0
     lqv $v07, 0, 0x70, a0
 
+mode7_character_ready:
     // Get the tile's texture offset
     sll t0, v0, 3
     sll t1, v1, 8

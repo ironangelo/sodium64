@@ -1,3 +1,17 @@
+# 2026-12-06 — RESUME HERE: current master EPC discriminator launching
+
+**master/phase:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, M3/Gate C, unchanged. **PR:** none new. **Local candidate work:** `phase5/mdma-vram-dispatch`, worktree `sodium64-mdma-dispatch`, bounded dispatch-only prototype under investigation; no promotion. Keep every existing VRAM writer/semaphore access. A separately proved one-wait-per-channel idea is not part of this first variable.
+
+**LONG EXPERIMENT / exact provenance:** root immediately launches existing PROFILE-only master on pinned Ares, DKC1 no-input VBlank ordinals120→1320, port9300, label `batch3-profile-dkc1-1320`. These ordinals are before rsp_frame, not the REMOTE retired-image checkpoint phase. Template SHA256 `7682eb4032608e930bc35e15614269ae42e388a199f364cbd9fa6be498595206`; ELF `595c6143a8fe588a1abf4d40183c894cede50f9b37322a87d41e5b29df56f09f` (same qualified PR55 PROFILE binary); exact map saved with capture. Private observer `batch3/cpu/profile_frames.py` SHA `23338493ca37f2dd9c2579de4f83fa85350f4390b3d3ebd126961a26767ff6c2` reuses repository GDB/parser primitives. Supervisor SHA `f104f081ea440466ce39da38cffd9d33c0c8efee47ac85a006fa923b12d1910d`. Both are private bounded observation helpers, not production changes.
+
+**QUESTION:** locate current sample cost in exact SPC revalidation/dispatch/write ranges and MDMA cpu_io versus HDMA and VRAM writers. Freshboot stops at profile_init; runtime text, full-rate settings and lease guards verified; existing S64P ring read every60VBlank ordinals, no target writes or new sampler, reject ring loss. Source/ELF/map, snapshots and aggregate EPCs retained privately. Parent kills Ares when terminal receipt appears, no detach/resume. No native FPS, continuous audio or image-fidelity claim from this diagnostic.
+
+**DECISION AFTER RESULT:** if revalidation is tiny, drop unchanged-write guards before implementation; if MDMA control has substantial cost, measure actual mode1/5→2118/2119 admission and compare one dispatch-only candidate with existing REMOTE output/timing runs. Linked baseline cpu_io control counts37 instructions/byte; proposed12 plus unchanged27-instruction direct-VMAIN ready-semaphore writer. That is a structural upper opportunity, not frame savings; representative frequency remains UNKNOWN. SMW ordinal3016→4216 is the planned second cost discriminator if needed. Any failed observer gate stops interpretation before another runtime idea.
+
+**Knowledge preserved:** raw native post-PR53 source353d2fa/capture recovery exhausted local/git/GitHub/saved-file avenues; no reconstructed provenance. New scheduler polling remains HYPOTHESIS without guest-PC frequency/epoch authority. Final JIT snapshot cannot identify recycled historical EPCs. Do not repeat rejected cached dispatch/inline RAM reads/Mode7cache/dirty-VRAM work.
+
+---
+
 # 2026-12-06 — RESUME HERE: performance batch3, current-cost admission
 
 **master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged; four exact-master CI families remain SUCCESS, qualified release from PR55 verified last batch. **Phase/gate:** M3 / Gate C; Iron explicitly asks to prioritize FPS toward60 without fidelity reduction. **New PR:** none yet. Historical open PRs untouched; PR54/56 not reopened.

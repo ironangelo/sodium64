@@ -1,0 +1,406 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-06",
+  "repository": "ironangelo/sodium64",
+  "classification": [
+    "COMPATIBILITY PROOF",
+    "LAB LIMITATION"
+  ],
+  "phase_gate": "M3 / Gate C; unchanged",
+  "scope": "One narrow DSP address-correctness repair integrated; one Mode7 performance hypothesis rejected. No validated new native FPS gain.",
+  "baseline": {
+    "sha": "159f738b706e8bb42ba7f47cd68c63ebc57b2ee0"
+  },
+  "integrated": {
+    "pr": 55,
+    "url": "https://github.com/ironangelo/sodium64/pull/55",
+    "status": "MERGED-CONSUMED",
+    "head_sha": "9f75a59daa26cf34a68e79cbcc1bca1074daa8c2",
+    "master_sha": "b6e495f84b615f16922dbc7b897fc297d263d1b0",
+    "tree_sha": "bc07ab2837887f7b97353ac4b184396a83b99707",
+    "exact_qualified_tree": true,
+    "changed_files": [
+      "src/dsp.S",
+      "scripts/test_dsp_brr_accuracy.py"
+    ]
+  },
+  "dsp_repair": {
+    "finding": "Effective BRR and sample-directory reads could pass ARAM+0xffff into adjacent IPL bytes. Storing cur_addrs through a halfword already truncated state, but did not wrap the effective reads.",
+    "original_fixture": {
+      "directory": {
+        "dir_hex": "ff",
+        "srcn_hex": "40",
+        "expected_pointer_hex": "3456",
+        "old_pointer_hex": "efcd"
+      },
+      "brr": {
+        "payload_at_aram_start_hex": "1234",
+        "range": 8,
+        "filter": 0,
+        "expected_half_samples": [
+          128,
+          256,
+          384,
+          512
+        ],
+        "old_half_samples": [
+          -512,
+          -384,
+          -256,
+          -128
+        ],
+        "header_address_hex": "ffff"
+      }
+    },
+    "repair": "Five 16-bit masks: KON directory, LOOP directory, next BRR block, first payload byte, second payload byte.",
+    "authority": {
+      "ares_commit": "17813a3ccda21ab9bd45f09bfc2f91196dbf50ff",
+      "paths": [
+        "ares/sfc/dsp/voice.cpp",
+        "ares/sfc/dsp/brr.cpp",
+        "ares/sfc/dsp/dsp.hpp"
+      ],
+      "property": "n16 effective-address wrapping"
+    },
+    "proof": {
+      "directed_cases": 114,
+      "case_distribution": {
+        "payload": 72,
+        "next_block": 16,
+        "end_without_loop": 2,
+        "kon": 12,
+        "loop": 12
+      },
+      "missing_mask_mutants": 5,
+      "negative_control_requires": "DSP ARAM reads",
+      "existing_brr_cases": 57344,
+      "existing_negative_controls": 6,
+      "independent_source_abi_review": "PASS within scope",
+      "final_directed_build_variants": [
+        "normal",
+        "PROFILE",
+        "REMOTE"
+      ],
+      "full_local_brr_build_variants": [
+        "normal",
+        "REMOTE"
+      ],
+      "local_receipt_chronology": "Full BRR receipts precede the two final END cases and stricter mutant classification; runtime binaries were unchanged. Final 114-case/five-mutant gate ran on all three variants."
+    },
+    "cost_and_scope": {
+      "extra_instructions_per_payload_chunk": 4,
+      "extra_instruction_at_directory_or_advance": 1,
+      "text_bytes_added": 32,
+      "data_addresses_unchanged": true,
+      "four_rsp_payloads_byte_identical": true,
+      "guest_clocks_unchanged": true,
+      "new_graphics_writes": false,
+      "native_cost_measured": false
+    }
+  },
+  "laboratory": {
+    "ares_commit": "17813a3ccda21ab9bd45f09bfc2f91196dbf50ff",
+    "ares_binary_sha256": "a9b25ad1bb5fa422afb2041a58e906494a0f089d7588dfa7bcf75579d5ce4834",
+    "configuration": "R4300 JIT, RSP interpreter, paraLLEl-RDP with Mesa lavapipe; existing retired-guest-frame debugger adapter and terminal SyncFull capture",
+    "settings": {
+      "apu_clock": 21,
+      "frameskip": 0,
+      "audio": 4,
+      "precision": 8
+    },
+    "terminal_protocol": "Existing qualified terminal-only drain, no guest resume after capture",
+    "limits": [
+      "Frame debugger stops perturb laboratory timing.",
+      "VI intervals are virtual observations, not physical N64 FPS.",
+      "PCM ring is a bounded endpoint, not continuous DAC recording.",
+      "Parent equivalence does not prove reference SNES fidelity.",
+      "No physical hardware test in this batch."
+    ]
+  },
+  "private_representative_summary": [
+    {
+      "game": "DKC1",
+      "guest_window": [
+        120,
+        1320
+      ],
+      "baseline_vi": 1305,
+      "candidate_vi": 1323,
+      "settings_equal": true,
+      "virtual_vi_elapsed_change_percent": 1.379310344827589,
+      "terminal_rgb_rgba_equal": true,
+      "terminal_pcm_head_dsp_equal": true
+    },
+    {
+      "game": "SMW",
+      "guest_window": [
+        3016,
+        4216
+      ],
+      "baseline_vi": 1234,
+      "candidate_vi": 1227,
+      "settings_equal": true,
+      "virtual_vi_elapsed_change_percent": -0.5672609400324102,
+      "terminal_rgb_rgba_equal": true,
+      "terminal_pcm_head_dsp_equal": true
+    },
+    {
+      "game": "ALttP",
+      "guest_window": [
+        1861,
+        2861
+      ],
+      "baseline_vi": 1000,
+      "candidate_vi": 1000,
+      "settings_equal": true,
+      "virtual_vi_elapsed_change_percent": 0,
+      "terminal_rgb_rgba_equal": true,
+      "terminal_pcm_head_dsp_equal": true
+    },
+    {
+      "game": "Super Mario Kart",
+      "guest_window": [
+        2400,
+        2880
+      ],
+      "baseline_vi": 733,
+      "candidate_vi": 733,
+      "observed_different_rgb_pixels": 10542,
+      "visual_conclusion": "UNKNOWN; identical-master control is not pixel-repeatable",
+      "settings_equal": true,
+      "virtual_vi_elapsed_change_percent": 0,
+      "terminal_rgb_rgba_equal": false,
+      "terminal_pcm_head_dsp_equal": true
+    }
+  ],
+  "smk_authority": {
+    "classification": "LAB LIMITATION",
+    "baseline_sha": "159f738b706e8bb42ba7f47cd68c63ebc57b2ee0",
+    "verified_identical": [
+      "source",
+      "ELF",
+      "map",
+      "wrapper and normalized payload",
+      "plan",
+      "adapter",
+      "supervisor",
+      "emulator",
+      "core mode"
+    ],
+    "trace_file_bytes_identical": true,
+    "per_guest_frame_records": 2881,
+    "all_trace_rows_including_boot": 2883,
+    "vi_interval_both": [
+      2652,
+      3385
+    ],
+    "vi_elapsed_both": 733,
+    "audio_head_dsp_settings_equal": true,
+    "terminal_syncfull_completed_both": true,
+    "different_rgb_pixels": 3681,
+    "total_pixels": 67200,
+    "different_alpha_pixels": 0,
+    "bbox": [
+      12,
+      42,
+      267,
+      215
+    ],
+    "root_cause": "UNKNOWN: backend/protocol versus inherited Sodium64/RDP timing not separated.",
+    "interpretation": "The original candidate differences are retained. Their attribution is UNKNOWN, not demonstrated candidate regressions or visual PASS. No masks or comparator relaxation.",
+    "existing_settings_review": {
+      "single_threaded_command": "PARALLEL_RDP_SINGLE_THREADED_COMMAND=1 removes CommandRing worker but does not enforce synchronous GPU consumption of RDRAM per command; not tested.",
+      "external_host": "PARALLEL_RDP_ALLOW_EXTERNAL_HOST=0 selects a coherence copy path but does not guarantee per-acquisition synchronization; not tested.",
+      "shader_force_sync": "PARALLEL_RDP_FORCE_SYNC_SHADER affects shader selection/compilation, not the required memory contract.",
+      "gpu_acceleration_off": "Pinned Ares software RDP methods are stubs and report no rendering support; not a valid comparison.",
+      "decision": "No new backend fork, harness or launches justified in this batch."
+    }
+  },
+  "rejected": {
+    "pr": 56,
+    "url": "https://github.com/ironangelo/sodium64/pull/56",
+    "status": "REJECTED",
+    "closed": true,
+    "merged": false,
+    "head_sha": "ecc8037a5f69e2287c2448f4501232554f501d0e",
+    "tree_sha": "0f5cc590ec12d25d55fabdfb648461c80efa5836",
+    "hypothesis": "Reuse consecutive Mode7 character data within each output texture to avoid redundant 128-byte DMAs and eight LQV loads.",
+    "proof": {
+      "paired_linked_cases": 896,
+      "original_texture_bytes_compared": 573440,
+      "bounds_algebra_cases": 256,
+      "missing_cache_controls": 2,
+      "fixed_imem_slot_preserved": true,
+      "rsp_main_unchanged": true,
+      "three_build_loaded_parity": true
+    },
+    "representative_result": {
+      "game": "Super Mario Kart",
+      "guest_window": [
+        2400,
+        2880
+      ],
+      "baseline_vi": 733,
+      "candidate_vi": 733,
+      "observed_reduction_percent": 0,
+      "predeclared_continuation_threshold_percent": 2,
+      "pcm_head_dsp_settings_equal": true,
+      "trace_file_bytes_identical": true,
+      "observed_rgb_difference_pixels": 8848,
+      "visual_attribution": "UNKNOWN after identical-master control"
+    },
+    "decision": "Zero measured virtual timing benefit independently fails value screen. Closed unmerged; retain branch/evidence, no further cache variants."
+  },
+  "ci": {
+    "candidate_pr55_runs": [
+      {
+        "id": 47611753812,
+        "name": "Build PR",
+        "conclusion": "success"
+      },
+      {
+        "id": 47611724292,
+        "name": "Build push",
+        "conclusion": "success"
+      },
+      {
+        "id": 47611753760,
+        "name": "Owners",
+        "conclusion": "success"
+      },
+      {
+        "id": 47611753751,
+        "name": "Native USB contracts",
+        "conclusion": "success"
+      },
+      {
+        "id": 47611753785,
+        "name": "Ares profile validation",
+        "conclusion": "success"
+      }
+    ],
+    "candidate_pr56_runs": [
+      {
+        "id": 47611826388,
+        "conclusion": "success"
+      },
+      {
+        "id": 47611826373,
+        "conclusion": "success"
+      },
+      {
+        "id": 47611826381,
+        "conclusion": "success"
+      },
+      {
+        "id": 47611826266,
+        "conclusion": "success"
+      },
+      {
+        "id": 47611826374,
+        "conclusion": "success"
+      },
+      {
+        "id": 47611794750,
+        "conclusion": "success"
+      }
+    ],
+    "postmerge_runs": [
+      {
+        "id": 47613124611,
+        "name": "Profiling Memory Owners",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "b6e495f84b615f16922dbc7b897fc297d263d1b0",
+        "url": "https://github.com/ironangelo/sodium64/actions/runs/47613124611"
+      },
+      {
+        "id": 47613124632,
+        "name": "Native USB Bench Contracts",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "b6e495f84b615f16922dbc7b897fc297d263d1b0",
+        "url": "https://github.com/ironangelo/sodium64/actions/runs/47613124632"
+      },
+      {
+        "id": 47613124578,
+        "name": "Build and Validate",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "b6e495f84b615f16922dbc7b897fc297d263d1b0",
+        "url": "https://github.com/ironangelo/sodium64/actions/runs/47613124578"
+      },
+      {
+        "id": 47613124625,
+        "name": "Ares Profile Validation",
+        "status": "completed",
+        "conclusion": "success",
+        "head_sha": "b6e495f84b615f16922dbc7b897fc297d263d1b0",
+        "url": "https://github.com/ironangelo/sodium64/actions/runs/47613124625"
+      }
+    ],
+    "postmerge_expected_workflow_families": [
+      "Build and Validate",
+      "Native USB Bench Contracts",
+      "Profiling Memory Owners",
+      "Ares Profile Validation"
+    ],
+    "path_filtered_families": "Not applicable to this two-file DSP-only diff; no unrelated manual reruns."
+  },
+  "artifacts": {
+    "normal_elf_sha256": "1c1858a544f9dc5ff77c5774a4295cc7855f128ab7678530c67366c755384416",
+    "normal_rom_sha256": "4a5c249a72d2219aaaf8271c1b08915ad0bd1517f05b6eb79044ff7d57a50983",
+    "remote_elf_sha256": "cc7860d139d3446c2dc27e4ea0ac122d0a7f5a98d931575461650651bdf9e9c9",
+    "remote_rom_sha256": "5f65dd75d863331935b3f47c720fc109db7577a8867701918eb76df48cdd990f",
+    "qualified_candidate_build": {
+      "run_id": 47611753812,
+      "artifact_id": 15971403540,
+      "zip_sha256": "333932c11a78fbb48c34447c736115d379ce3b06a656a8f66179e298ec08b532"
+    },
+    "qualified_candidate_matrix": {
+      "run_id": 47611753785,
+      "artifact_id": 15971364778,
+      "zip_sha256": "110ca0aa269abb9cbf3ed7b74ba70c0576fcb15581deb53620c9d5acaf1ff667",
+      "cases": 8,
+      "status": "PASS within synthetic contract; not FPS qualification"
+    },
+    "master_build": {
+      "run_id": 47613124578,
+      "artifact_id": 15971649997,
+      "zip_sha256": "d60bb433f05577a535226bae7368a521dee2dd684ccd840cda8b47b998d8615b",
+      "qualified_candidate_normal_elf_and_rom_byte_identical": true
+    },
+    "release": {
+      "url": "https://github.com/ironangelo/sodium64/releases/tag/release",
+      "release_id": 470928562,
+      "asset_id": 839633232,
+      "zip_sha256": "3e2ad73f79a50c26c68751b05ad718e2d47a0c7032adc35a6cf9c489f10b7fc4",
+      "tag_commit": "b6e495f84b615f16922dbc7b897fc297d263d1b0",
+      "normal_rom_byte_identical": true,
+      "production_isolation": "PASS; no diagnostic lease or laboratory symbols"
+    },
+    "master_matrix": {
+      "run_id": 47613124625,
+      "artifact_id": 15971864010,
+      "zip_sha256": "dfc6d5aa1ecce1718d28cb58edd9dc3203fa4c54a239d451bc34509a0352b880",
+      "cases": 8,
+      "status": "PASS within synthetic contract; not FPS qualification"
+    }
+  },
+  "old_open_prs_untouched": [
+    46,
+    42,
+    41,
+    40,
+    32,
+    21
+  ],
+  "road_impact": "Repairs a demonstrated DSP memory-semantics defect toward fidelity Gate C. No gate/milestone closure, broad full-speed or complete title-compatibility claim.",
+  "next_action": {
+    "priority": "Recover and reclassify already-recorded post-PR53 representative EPC samples before a new optimization. Separate SPC source revalidation, write path, dispatcher and emitter; do not use pre-PR53 mismatch counts as current frequencies.",
+    "admission": "Equal-value SPC write tag suppression remains HYPOTHESIS. Stop before runtime implementation if removable comparison budget is below 0.5 ms/frame or added hot-write tax consumes it; proposed triage rule, not measured saving.",
+    "reserve": "Bounded MDMA-to-VRAM dispatch specialization only after representative admission/cost supports a material gain; historical full-DMA and semaphore budgets are upper attribution envelopes, not savings.",
+    "smk": "Keep exact-image authority UNKNOWN until a bounded discriminator separates backend/protocol from inherited timing; no assumption that disabling GPU is valid."
+  },
+  "privacy": "Public summary excludes commercial ROM bytes, wrappers, payload hashes, SRAM, private capture hashes and raw game captures. Original private artifacts and strict failed comparisons are retained privately."
+}

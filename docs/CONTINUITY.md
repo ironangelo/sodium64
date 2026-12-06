@@ -1,3 +1,19 @@
+# 2026-12-06 — RESUME HERE: PR55 merged; verify master CI and preserve batch evidence
+
+**master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0` (PR55 merge). **Tree:** `bc07ab2837887f7b97353ac4b184396a83b99707`, identical to qualified PR55 head `9f75a59daa26cf34a68e79cbcc1bca1074daa8c2`. **Phase/gate:** M3 / Gate C; no milestone change. **PR55:** MERGED-CONSUMED, DSP ARAM address-wrap compatibility correction. **PR56:** REJECTED / CLOSED unmerged; no measured virtual timing gain. Historical open PRs remain untouched.
+
+**VALIDATED / MERGE BASIS:** independently reproduced master defect, narrow five-mask repair, 114 effective-read/output boundary cases plus five omitted-mask mutants on normal/PROFILE/REMOTE, existing 57,344 BRR cases and six prior mutants, independent source/ABI review, exact-head CI/artifacts verified. DKC1, SMW and ALttP preserve terminal RGB/RGBA, PCM/head and DSP in the bounded private comparisons. SMK audio/DSP/settings pass; its exact terminal pixels remain UNKNOWN.
+
+**MEASURED / COST:** virtual VI intervals for PR55 vs former master159f738: DKC1 1305→1323, SMW 1234→1227, ALttP 1000→1000, SMK 733→733. Mixed directions, single bounded pairs, no validated FPS improvement or native cost estimate. Linked decoder costs four additional instructions per decoded payload chunk; .text +32 bytes, data addresses and four RSP payloads unchanged. No physical-hardware validation in this batch.
+
+**LAB LIMITATION:** exact master159f738 SMK repeat with identical source/ELF/map/wrapper/payload/plan/harness/emulator has byte-identical 2,881-frame trace, identical 733-VI interval, PCM/head/DSP/settings, but 3,681/67,200 terminal RGB pixels differ (alpha identical). SyncFull completes in both. Candidate differences remain recorded (PR55 10,542 pixels; PR56 8,848); causal attribution is UNKNOWN, not a proven candidate regression or a visual PASS. Root cause may be backend/protocol or inherited Sodium64/RDP timing; no cause established. Strict comparator unchanged.
+
+**POST-MERGE IN PROGRESS:** exact master Build and Validate run47613124578, Native USB47613124632 and Owners47613124611 are already SUCCESS; Ares47613124625 is running. Check applicable downstream workflow families and rolling release, compare normal ROM SHA256 to qualified `4a5c249a72d2219aaaf8271c1b08915ad0bd1517f05b6eb79044ff7d57a50983`. No private emulator process remains running.
+
+**IMMEDIATE ACTION:** finish postmerge CI/release verification; publish redacted disposition at `continuity:docs/evidence/pr55-pr56-disposition-2026-12-06.json`; correct PR56 postmortem with same-binary control; save private report/evidence without ROM payloads. Next technical admission: existing-cost evidence for a substantial gate-moving change, while resolving SMK pixel authority only with an existing narrow backend setting if available. Do not build a new emulator/harness, repeat the rejected Mode7 cache, relax graphics comparators, or claim host speed as native FPS.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR55 qualified for scoped promotion; SMK visual gate classified
 
 **master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`. **Phase/gate:** M3 / Gate C. **PR55:** VALIDATED for bounded compatibility repair, head `9f75a59daa26cf34a68e79cbcc1bca1074daa8c2`; planned immediate merge with exact-head guard. **PR56:** REJECTED/CLOSED, branch retained.

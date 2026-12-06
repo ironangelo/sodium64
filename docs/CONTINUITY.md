@@ -1,3 +1,19 @@
+# 2026-12-06 — RESUME HERE: PR56 rejected promptly; PR55 corpus qualification continues
+
+**Phase/gate:** M3 / Gate C. **master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`, unchanged.
+
+**REJECTED / CLOSED WITHOUT MERGE:** PR56 `ecc8037a5f69e2287c2448f4501232554f501d0e`. The exact-head private SMK guest2400–2880 comparison remains733VI on both builds, identical endpoints2652→3385, so the initial~2% material-benefit screen is not met. PCM ring/head, DSP state, all settings and FIFO bounds match; terminal RGB/RGBA do not match. This observed pair blocks promotion but does not identify the cause or prove deterministic native regression. Preserve the discrepancy as UNKNOWN pending bounded offline inspection; no more runtime variants, launches or hardware request for this no-gain hypothesis. Branch/proof retained. Lower-level896 cases/573,440 texture bytes do not overrule representative output evidence.
+
+**CANDIDATE:** PR55 `9f75a59daa26cf34a68e79cbcc1bca1074daa8c2`, bounded DSP ARAM address repair. Exact-head Build (push/PR), USB and profiling-owner workflows PASS; Ares47611753785 still runs. Public REMOTE matches reviewed local binary. Independent synthetic master-fail/candidate-pass,114 address/output cases, five missing-mask negatives and the existing BRR suite qualify the specific bug; no claim of complete DSP fidelity or commercial bug incidence.
+
+**MEASURED, PRIVATE FIRST PAIR:** DKC1guest1320 preserves final RGB/RGBA/PCM/head/DSP/settings and complete guest/render sequence/FIFO bounds. Guest120–1320 takes1305VI baseline vs1323VI candidate (+18VI,+1.38% virtual elapsed). Report this cost honestly: a compatibility repair adds instructions and moves linked code; it is not an FPS optimization, nor is this a physical timing measurement. The remaining SMW/ALttP/SMK pairs determine the scoped regression review.
+
+**IN PROGRESS:** exact PR55 fresh SMW terminal4216, result `private-lab/results/batch2-dsp-smw-4216`; next existing ALttP2861 and SMK2880 plans. Compare to exact159f738 outputs and preserve any cadence difference. All use existing pinned Ares terminal harness and21/0/4/8 settings. No commercial data is uploaded.
+
+**Next:** finish remaining scoped pairs and exact-head Ares artifacts, interpret fidelity/cost, then decide PR55. No precision/audio/frameskip reduction, no blanket merge of historical PRs, no continued polishing of rejected Mode7 cache.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR55 DSP boundary fix and PR56 Mode7 candidate under qualification
 
 **Phase/gate:** M3 / Gate C. **Integrated master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`, unchanged.

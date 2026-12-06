@@ -1,3 +1,21 @@
+# 2026-12-06 — RESUME HERE: PR58 exact-head DKC comparison launching
+
+**Integrated master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged. **PR58 CANDIDATE/draft:** `phase5/spc-known-io-read`, public head `150441359cdc799502d9a8cdcb46f214ca2cec87`, tree `b02950e2a0aa716058335c960ee1e6200a9894cb`, identical to local reviewed `6bc5d8fb9d20e824ea3027077097a2f01ef79b06`. Public worktree `sodium64-spc-io-public`. PR57 remains closed and is not included. Historical open PRs untouched. M3/Gate C; no native gain/gate closure claimed.
+
+**IMPLEMENTED / fresh proof:** root reordered only apu_read8/backing fallback in apu.S (18-line diff). New standalone linked proof passes **260 cases and3 emitted mutants** on normal/PROFILE/HW_PROFILE/REMOTE. Normal exact-parent differential also passes:186 known-port cases save8 instructions each;74 RAM/fallback cases have equal counts. Tests cover9known and7fallback ports, RAM/IPL, DSP mirroring, predebit timer deadlines (including crossed deadline and negative s3), divisor0, enable masks, read-clear, state/write order and v0/t1 poison. Negative controls remove cycle debit, replace fallback read, omit timer clear; all detected for intended reasons. New proof SHA256 `951b77b393970595188af2bca6bc0840627e8ade1c44da7ca617f4c1486a9fbc`. Historical af090/276-case code remains unavailable and is NOT represented as reused.
+
+**Independent reviews:** source/caller/interrupt/timer contract and test assertions PASS within scope. Linked normal/REMOTE section addresses/sizes and all data owners unchanged, no state growth. Only21 words within the96B reader region and7fallback table pointers differ; other code and4×4096B RSP payloads are byte-identical. The same guest bus debit precedes known handlers, all original handler behavior retained. Eight fewer host instructions is not an FPS forecast.
+
+**MEASURED fresh control:** current master DKC120→1320 repeats prior1323VI and all strict terminal/FIFO checks exactly (`batch3-io-master-dkc1-1320`). Existing SMW fresh control likewise repeats1227VI. All full settings APU21/fs0/audio4/precision8/underclock0.
+
+**LONG EXPERIMENT immediately next:** PR58 DKC120→1320 no input/fresh saves, label `batch3-io-candidate-dkc1-1320`, port9306, unchanged pinned Ares/REMOTE observer/plan/supervisor. Exact public-head rebuilt REMOTE ELF `191f890e2aa87ec4745eceafcecac634807d12f57933444893497402ac1a6ef8`; map `0feb239d0758c90cc51a9b00bad18cb262a4f8ed2b5d98ec38d7993f4740cbe2`; template `71631625a95520bd18e006fdc9a1db37ccb2859a51c04c2f4694955bc95e4e14`. Rebuild equals reviewed local binary. Official converter produced three private wrappers; template/payload checks PASS. No ROM/wrapper/game capture hashes published.
+
+**Decision:** about2% virtualVI reduction plus unchanged strict outputs admits SMW/ALttP regression and a repeat needed to resolve concrete reproducibility risk. Weak/null or unexplained regression blocks promotion; no variants to tune a small result. Ares native timing/cache/audio/output limitations remain; no lowering quality or clock. Parent terminates the stopped terminal session without detach/resume. Exact-head CI must qualify before any merge.
+
+**Durable PR57 evidence verified:** continuity `docs/evidence/pr57-disposition-2026-12-06.json`, commit22be8d69, blobfb208f97. All4CI passed, artifact normal ELF verified; its1.8141% DKC/0%SMW rejection remains unchanged. Profiling's JIT boundary bias remains documented, with old interpretations explicitly withdrawn.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR57 closed; fresh SPC known-I/O read experiment
 
 **master/gate:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, M3/Gate C, unchanged. **PR57 REJECTED/CLOSED:**0% sustained SMW,1.8141% DKC virtualVI reduction, strict tested outputs equal; all4CI families now SUCCESS. Artifact15990744649 ZIP SHA256 `04a1fac30cd200e34328922dc5ddfd0efb4aba03e7d66ab0399b83c4999fe3fc` downloaded/CRC verified; normal ELF matches local candidate `d15d4e48bd8aca614b5c304f11331e48f2f8055587a244ebfa63dcac310adac6`; production isolation PASS. GitHub tested PR merge tree f1a56b5d (not integration); master remains b6. No DMA variants follow.

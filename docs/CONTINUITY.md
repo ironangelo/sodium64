@@ -1,3 +1,17 @@
+# 2026-12-06 — RESUME HERE: qualify the private commercial-ROM laboratory
+
+**Phase/gate:** M3 / Gate C. **Integrated:** master `4d657a71cbfe598ec4a6b9bd31911e1b19103db2`.
+**Candidate:** PR53 `1db585c0ddb0e18615db970c24abc64f11742f29`, open and unmerged.
+
+- **CORRECTION / BLOCKED:** exact-head Ares run [44395527078](https://github.com/ironangelo/sodium64/actions/runs/44395527078) finished **cancelled**, not still running. This is no passing promotion receipt; existing native PR53 evidence remains valid within its recorded scope.
+- **MEASURED (intake only):** ten user-supplied commercial archives passed local integrity checks. Their files, identities, wrappers and game-derived outputs stay private.
+- **IMPLEMENTED:** the pinned CI SDK (toolchain SHA-256 `fac8e6572493a66468b7d45df41b042f90b1a630ec96aa218bd5fb1f320a0a4d`; libdragon `e356bf3f56f7afbf7e5246329562f145965cfdfc`) built normal, PROFILE and REMOTE master in an isolated local worktree. No production source changed.
+- **IN PROGRESS:** bootstrap pinned Ares `17813a3ccda21ab9bd45f09bfc2f91196dbf50ff` with the established RSP-interpreter-only lab patch. System package installation is unavailable; testing a private dependency prefix.
+- **UNKNOWN:** local execution, frame-exact replay and repeatable output capture are not yet qualified.
+- **NEXT:** prove synthetic boot, guest progress, Road-valid settings and repeatability; then measure a private SMW baseline. If dependencies or observation semantics fail, record a lab blocker rather than a game/performance result. No emulator-host wall time becomes native N64 FPS.
+
+---
+
 # 2026-11-18 — Recover 5.20 guest frames/s in DKC1 on physical N64
 
 In the exact current-master DKC1 frames 120–1320, the passive EPC

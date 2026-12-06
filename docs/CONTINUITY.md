@@ -1,3 +1,17 @@
+# 2026-12-06 — RESUME HERE: PR55 qualified for scoped promotion; SMK visual gate classified
+
+**master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`. **Phase/gate:** M3 / Gate C. **PR55:** VALIDATED for bounded compatibility repair, head `9f75a59daa26cf34a68e79cbcc1bca1074daa8c2`; planned immediate merge with exact-head guard. **PR56:** REJECTED/CLOSED, branch retained.
+
+**NEW CONTROL / LAB LIMITATION:** exact master159f738 SMK repeat has the same source/ELF/map/wrapper/plan/harness/emulator, byte-identical per-frame trace,733VI and exact audio/DSP/settings, but3,681/67,200 RGB pixels differ (alpha identical). Terminal SyncFull completes in both. Thus the current private SMK endpoint is not a repeatable exact-pixel oracle. This does NOT identify Ares as culprit or exclude inherited Sodium64/RDP races. The initial PR55→master10,542-pixel and PR56→master8,848-pixel differences remain recorded; their causal attribution is UNKNOWN, not demonstrated candidate regressions. The comparator remains strict; no masks or false visual PASS are introduced. PR56 remains rejected independently for0% virtual timing benefit.
+
+**PROMOTION BASIS:** independently reproduced master DSP-address defect; five narrow masks, unchanged guest clocks, scratch-register contract, data owners and all RSP payloads;114 effective-read/output cases/five missing-mask mutants on three builds; preserved57,344 BRR cases/six previous mutants; independent source/ABI review; all exact-head CI families PASS and artifacts verified. Three private titles (DKC1,SMW,ALttP) preserve terminal RGB/RGBA/PCM/head/DSP. SMK audio/DSP/controls pass, visuals UNKNOWN. Mixed virtual intervals1305→1323,1234→1227,1000→1000,733→733 are disclosed, not an FPS claim. No physical test happened and no commercial game is asserted to have exercised the synthetic address defect.
+
+**DECISION:** integrate PR55 as a reversible, semantically justified Gate-C memory-address correction with the above limitations; no new performance or release gate claim. PR56 stays out of master. Historical open PRs remain untouched. Private emulator runs have all finished.
+
+**Next:** merge PR55, verify merge tree/release and master workflows, persist final public/private receipts, and retain the SMK authority limit as the prerequisite for future Mode7 pixel-based decisions. Do not reopen marginal cache/SPC hypotheses without a material measured target.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR55 promotion paused to resolve SMK image repeatability
 
 **Phase/gate:** M3 / Gate C. **master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`, unchanged. **PR55:** CANDIDATE `9f75a59daa26cf34a68e79cbcc1bca1074daa8c2`. **PR56:** REJECTED/CLOSED `ecc8037a5f69e2287c2448f4501232554f501d0e`, no merge and no further variants.

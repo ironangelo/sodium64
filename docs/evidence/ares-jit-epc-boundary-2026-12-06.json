@@ -1,0 +1,87 @@
+{
+  "status": "LAB LIMITATION",
+  "name": "R4300 JIT block-boundary bias in virtual CP0 EPC sampling",
+  "ares_sha": "17813a3ccda21ab9bd45f09bfc2f91196dbf50ff",
+  "source_files_sha256": {
+    "ares/n64/cpu/cpu.cpp": "65cd30ce6e04a8799f6c50f07cc8dec13e55122bd8d5fea23e99e3e6734214f1",
+    "ares/n64/cpu/recompiler.cpp": "1f106a32f867c060c9dafbd37d0621193bccf7b1cf0624d822748c6d65f49853",
+    "ares/n64/cpu/recompiler-ipu.cpp": "805eaf215bd07fabe167bd6f8ecaf618daa09f68ce04c78a5937cd549647aae4",
+    "ares/n64/cpu/exceptions.cpp": "e24b2877fb5d629ca3f10f64dba9a612babb879c53ed142b42557920f216ffa7"
+  },
+  "source_evidence": [
+    {
+      "path": "ares/n64/cpu/cpu.cpp",
+      "lines": "37-40,68-80,83-120,136-174",
+      "finding": "CPU main runs instruction() then synchronizes; Count sets pending on flush/sync; instruction() checks interrupts before executing a whole JIT block.",
+      "url": "https://github.com/ares-emulator/ares/blob/17813a3ccda21ab9bd45f09bfc2f91196dbf50ff/ares/n64/cpu/cpu.cpp"
+    },
+    {
+      "path": "ares/n64/cpu/recompiler.cpp",
+      "lines": "633-644,742-768",
+      "finding": "JIT budget check after conditional-branch delay slots; deferred cycles and architectural PC commit at boundaries.",
+      "url": "https://github.com/ares-emulator/ares/blob/17813a3ccda21ab9bd45f09bfc2f91196dbf50ff/ares/n64/cpu/recompiler.cpp"
+    },
+    {
+      "path": "ares/n64/cpu/recompiler-ipu.cpp",
+      "lines": "5-12",
+      "finding": "Deferred instruction costs update Thread clock together when flushed.",
+      "url": "https://github.com/ares-emulator/ares/blob/17813a3ccda21ab9bd45f09bfc2f91196dbf50ff/ares/n64/cpu/recompiler-ipu.cpp"
+    },
+    {
+      "path": "ares/n64/cpu/exceptions.cpp",
+      "lines": "18-23",
+      "finding": "Delivered interrupt EPC comes from current ipu.pc, adjusted for branch delay.",
+      "url": "https://github.com/ares-emulator/ares/blob/17813a3ccda21ab9bd45f09bfc2f91196dbf50ff/ares/n64/cpu/exceptions.cpp"
+    },
+    {
+      "path": "src/profile.S",
+      "lines": "230-245",
+      "finding": "Sodium64 records CP0 EPC supplied by the target interrupt, not a host-side instruction trace.",
+      "url": "https://github.com/ironangelo/sodium64/blob/b6e495f84b615f16922dbc7b897fc297d263d1b0/src/profile.S"
+    }
+  ],
+  "measured_sanity": {
+    "dkc1_io_read8": {
+      "samples": 1353,
+      "distinct_epcs": 1,
+      "epc": "0x8000057c",
+      "instruction": "ANDI t0,a0,0xf; first instruction of dispatcher"
+    },
+    "smw_io_read8": {
+      "samples": 76,
+      "distinct_epcs": 1,
+      "epc": "0x8000057c"
+    },
+    "tag_update_nine_instructions": {
+      "range": [
+        "0x800005ac",
+        "0x800005d0"
+      ],
+      "dkc1_samples": 0,
+      "smw_samples": 0,
+      "whole_write8_samples": [
+        138,
+        474
+      ],
+      "interpretation": "Zero sampled EPCs does not mean the tag work was unexecuted or free."
+    },
+    "MDMA_return_from_PPU_writer": {
+      "epc": "0x80008400",
+      "dkc1_samples": 117,
+      "smw_samples": 274,
+      "instruction": "ANDI t0,sp,3 immediately after JALR writer return",
+      "interpretation": "A boundary hit can reflect time accumulated before returning from the preceding block/callee."
+    }
+  },
+  "supported_interpretation": "The virtual timer reaches interrupt admission at JIT boundaries. Recorded EPC concentration is not uniformly distributed per target instruction and can shift attribution across function boundaries. This source path explains the observed concentration; no new emulator run or instrumentation was used.",
+  "withdrawn_interpretations": [
+    "1.7452% DKC /3.6430% SMW cpu_io sample shares as strict removable loop-time ceilings.",
+    "138 revalidation +138 entire write8 samples in DKC as a strict1.7203% gross savings ceiling.",
+    "io_read8 first ANDI/table dispatch itself costs8.43% of DKC execution.",
+    "Zero tag-update or emitter samples proves zero execution or zero cost."
+  ],
+  "current_authority": "Verified observed PC-hit shares only, useful as coarse workload/context clues with explicit boundary bias. Neither native0.5ms/frame admission nor exact virtual subroutine budget is established.",
+  "decision": "Preserve this limitation in all fine PC interpretation. Do not infer native or exact function budgets. Use bounded direct baseline/candidate comparisons plus independent semantics; this batch evaluated PR57 and PR58 without building another profiler.",
+  "date_local": "2026-12-06",
+  "sodium64_source": "b6e495f84b615f16922dbc7b897fc297d263d1b0"
+}

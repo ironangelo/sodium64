@@ -1,3 +1,45 @@
+# 2026-12-06 — RESUME HERE: batch3 complete; PR58 integrated and all gates/publication verified
+
+## Integrated truth / state
+
+- **master `887eb29549031f755e43b41c64f2cb1a481c7f46`**, tree `b02950e2a0aa716058335c960ee1e6200a9894cb`.
+- **PR58 MERGED-CONSUMED** from `phase5/spc-known-io-read`, head `150441359cdc799502d9a8cdcb46f214ca2cec87`; qualified candidate and actual integrated tree identical.
+- **PR57 REJECTED/CLOSED, unmerged**, head fd6b31b82fc10e9829cce3700ab7c0ca2d164796. Master does not contain it. Historical open PRs46/42/41/40/32/21 untouched.
+- **M3 / Gate C remains open.** No Road milestone, architecture decision, native-FPS or1.0 claim. No local emulator, long experiment or CI run from this batch remains pending.
+
+## MEASURED / VALIDATED result
+
+PR58 removes the unused backing-RAM load before nine known SPC I/O handlers, retaining the guest cycle debit, handlers, RAM/fallback behavior and all full settings. Linked known-port paths save8 instructions; RAM/fallback have no instruction tax. No text/state growth or section/owner/RSP payload movement. Fresh260-case/3-negative-control proof passes normal/PROFILE/HW_PROFILE/REMOTE; independent ABI/layout/proof review done.
+
+Same private Ares/REMOTE workload and quality contract: **DKC120→1320: baseline b6 1323→candidate1287 virtualVI, -2.721088%**. Fresh candidate repeat again1287; all1323 trace rows byte-identical. **SMW3016→4216:1227→1227; ALttP1861→2861:1000→1000.** Strict endpoint RGB/RGBA, bounded PCM/head, DSP registers/active mask, settings/control/guards, complete guest/render progression and FIFO bounds PASS. Fresh b6 DKC/SMW controls reproduce their prior baseline. No continuous-DAC/input-latency/whole-game/all-ten-games/native-N64 certification.
+
+PR57 specialized MDMA dispatch: DKC1323→1299VI (-1.8141%), SMW1227→1227, bounded outputs/linked proof/all four PR CI passed. Rejected for insufficient benefit against the declared~2% value screen; no variants. This is not a native DMA ceiling or semantic failure.
+
+## Exact-master verification COMPLETE
+
+**All five push workflows SUCCESS on887eb295:** Build47662233826; USB47662233833; Owners47662233701; Ares47662233673; APU Cycle And Span47662233664. The PR event's four families also passed before merge.
+
+Downloaded/inspected exact-master artifacts:
+- normal15993091320: ELF `2a36c4297597a95568a39cc8515b4fc7eb9085d599c6c1863fc543d024357576`, ROM `2ad3c6ca44779c82137481afacdc56bbea800c8c87725a98be4ac0057e372122`, map/converter byte-identical to qualified PR; production isolation PASS.
+- PROFILE15992827339: ELF `c843ae7250b0e733e81aa45b8c9a6ca742858d86b0c2a22a26c332e119f751dd` equals reviewed candidate.
+- Ares matrix15992608323:8 synthetic workloads, full settings, min865 valid samples. Its host-duration-selected guest endpoints differ from PR matrix endpoints; one-frame budget differences are not controlled candidate regressions. Do not substitute these snapshots for private matched-window measurements.
+- APU proof15992703922:119 directed cases, all audited semantic/cycle/span checks PASS. Scope is those families, not all SPC timing.
+- rolling release471264655 / asset841298248: downloaded ZIP `97bb51d49faa1c4b30ceb2b375ce9a1f5c2ef0963159a81fe1d366c2e8b83f35`, CRC and GitHub digest match; only exact normal ROM and converter. Tag verified to actual887eb295.
+
+**Public durable receipts:** `docs/evidence/pr58-disposition-2026-12-06.json` final commit4981003a3d3c9642533b033fb2d30eed7d5ce34b, blob77e28cfd8c5f60be19720c24006b30f12ed4ecd3, fetched back and verified; PR58 body includes integrated closure. PR57 disposition and Ares EPC limitation receipts remain on continuity.
+
+**Private deliverables saved and verified:** `Sodium64-avance-rendimiento-batch3-2026-12-06.md` and `Sodium64-evidencia-rendimiento-batch3-2026-12-06.zip`. Bundle has613 payload entries, manifests/CRC/decompressed SHA verification; retains actual private captures, helpers, proof results and matching ELF/maps. Excludes commercial ROMs/wrappers/saves and Git-backed source. Do not upload private raw data or commercial hashes to GitHub. Historical runtime/SDK backup and original private ROMs remain separate prerequisites. Two PROFILE runs have no standalone plan.json; their windows are in invocation.json. No unused HW baseline was reconstructed.
+
+## Knowledge retained / next action
+
+**LAB LIMITATION:** pinned Ares R4300 JIT delivers sampling at translated-block boundaries; fine EPC shares are not exact costs or strict savings ceilings. Root verified the pinned source and preserved the corrected interpretation. Never infer zero-cost tags or an8.43% IO cost from those hit frequencies. Do not build another profiler.
+
+**DEFERRED/UNPRICED:** unchanged-value/never-compiled SPC tag guards lack representative write frequency/net cost; polling fusion lacks guest-PC epoch/frequency/event contract. **Closed recovery:** raw353d2fa profile/matching ELF and oldaf090778 runtime/276-case proof were unavailable after bounded recovery. Do not search again or label PR58 as recovered historical code. Do not reopen already rejected Mode7/dirty-VRAM/Main-only/HALF/paired-row/DMA variants without new evidence.
+
+**Immediate next admission:** focus on the remaining cost of Gate-C fidelity (SMW windows/color math; ALttP rain/tree layers), preserving native cadence/audio. No fresh CPU/RSP candidate was mature enough to open from this batch's evidence. The historical native compositor receipt places84.12% of CPU renderer-wait samples in combined Setup/Math/transfer, without separating arithmetic/DMA/contention or measuring current master. Prepare one grouped milestone question using existing HW_PROFILE/known contracts and a defined commercial route: what current budget is CPU work, renderer wait and VI wait, and what eliminable work could absorb the remaining faithful-compositor cost? Carry exact build/SHA/ELF/map/settings/windows before any eventual hardware request. This recommendation does not block bounded software investigation with direct matched-workload comparisons; it prevents architecture selection from biased Ares fine-PC shares. No new hardware request was made in this turn.
+
+---
+
 # 2026-12-06 — RESUME HERE: integrated normal build and rolling release verified
 
 **master887eb29549031f755e43b41c64f2cb1a481c7f46 / PR58 MERGED-CONSUMED**; qualified tree b02950e2 unchanged. Build47662233826 / USB47662233833 / Owners47662233701 SUCCESS. **Ares47662233673 and APU Cycle And Span47662233664 still run**; their observed active steps are workload matrix and dynamic cycle/span proof. No local emulator remains running.

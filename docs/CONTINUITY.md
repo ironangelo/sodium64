@@ -1,3 +1,44 @@
+# 2026-12-06 — RESUME HERE: PR55 integrated and verified; PR56 rejected; next cost admission
+
+**Phase/gate:** M3 / Gate C remains active. **Integrated master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, merge of PR55. **Qualified tree:** `bc07ab2837887f7b97353ac4b184396a83b99707`, identical to public candidate `9f75a59daa26cf34a68e79cbcc1bca1074daa8c2` and local reviewed `5edf2b8`. **No native FPS gain or gate closure claimed.**
+
+## Final disposition and durable evidence
+
+- **PR55 / MERGED-CONSUMED / COMPATIBILITY PROOF:** five 16-bit masks repair effective DSP ARAM reads at the 64-KiB boundary. Former master can read adjacent IPL bytes; the original directory/BRR fixtures independently demonstrate the fault and corrected result. This is an audio memory-semantics repair, not a performance optimization. No affected commercial title has yet been identified.
+- **PR56 / REJECTED / CLOSED UNMERGED:** head `ecc8037a5f69e2287c2448f4501232554f501d0e`, branch `phase5/mode7-last-character` retained. Texture-local character reuse passes 896 linked pairs / 573,440 bytes, but SMK guest2400–2880 remains733→733 virtual VI (0% reduction), failing the predeclared ~2% value screen. Do not iterate cache variants based on synthetic DMA savings.
+- **Historical PRs21,32,40,41,42,46:** untouched; PR54 remains deferred. No broad stack merge, closure or rebase.
+- **Public evidence:** `docs/evidence/pr55-pr56-disposition-2026-12-06.json`, committed on continuity at `ae4e09c1b65cf7f6d70e978027613aeb596088d1`; fetched back and verified exact. It records identities, proofs, mixed timing, revised SMK interpretation, all CI and artifact/release hashes. Commercial ROMs, wrappers, payload hashes and raw captures are excluded.
+- **Private evidence saved:** `Sodium64-avance-PR55-PR56-2026-12-06.md` and `Sodium64-evidencia-PR55-PR56-2026-12-06.zip` (1,443,840 bytes; SHA256 `18afdc6126b2440688dc36f754aed0e523092a9fda139cd0a1113e78e4f04439`). Bundle contains271 manifest entries, raw bounded captures/strict comparisons, unchanged private observer and standalone ELF/maps; CRC and per-entry hashes verified. No commercial ROM/wrapper/SRAM, source checkout or credentials. Exact Ares/SDK runtime already has the prior private backup; not duplicated.
+
+## Validation and interpretation
+
+**VALIDATED within scope:** 114 final directed address/output cases + five omitted-mask mutants on normal/PROFILE/REMOTE; preserved57,344 BRR cases + six previous controls (local complete receipts normal/REMOTE precede final test-only additions; runtime unchanged). Independent source/ABI review passes. .text grows32B; decoded payload chunk adds4 instructions, directory/advance paths1. Guest clocks, data owner addresses and four4096B RSP payloads remain unchanged.
+
+**MEASURED representative PR55 pairs vs master159f738:** DKC1 guest120–1320:1305→1323VI; SMW3016–4216:1234→1227; ALttP1861–2861:1000→1000; SMK2400–2880:733→733. DKC1/SMW/ALttP terminal RGB/RGBA, PCM/head and DSP are exact. SMK PCM/head/DSP/settings exact, visuals UNKNOWN. Settings APU21/fs0/audio4/precision8; preserved per-frame/queue bounds. Mixed timing directions are disclosed; no wall-clock/native-FPS equivalence. Bounded endpoint PCM is not continuous DAC validation. No hardware session or all-ten-games claim in this batch.
+
+**LAB LIMITATION / corrected SMK interpretation:** identical-master159f738 control, with identical verified source/ELF/map/wrapper/payload/plan/harness/emulator, reproduces the complete2,883-row trace (2,881 per-frame records),733VI, PCM/head/DSP/settings and RCP, but3,681/67,200 RGB pixels differ (alpha identical). Both final SyncFull drains complete. The earlier PR55/master10,542-pixel and PR56/master8,848-pixel observations remain, but their attribution is UNKNOWN, not established candidate regressions or a visual PASS. Strict comparators and original failed receipts stay unchanged; PR56 body/postmortem explicitly corrected.
+
+**SUPPORTED INFERENCE, not root cause:** pinned Ares/paraLLEl-RDP has asynchronous command/texture acquisition that can make images sensitive to host/producer timing. This does not prove the responsible path. Existing SINGLE_THREADED_COMMAND / ALLOW_EXTERNAL_HOST settings do not guarantee a per-command texture snapshot; FORCE_SYNC_SHADER concerns shader preparation. GPU acceleration off reaches unimplemented graphics handlers in this pinned Ares, not a valid software renderer. No flags were tried, no backend/harness was rewritten. Do not repeat this source inquiry or assume Ares alone is culpable.
+
+## Exact integrated CI and release
+
+All **four applicable** master families SUCCESS: Build47613124578 (normal/profile, linked regressions, smoke, isolation, release), USB47613124632, Owners47613124611, Ares47613124625. Unrelated path-filtered families do not apply to this DSP-only diff. Exact candidate head CI also passed before merge.
+
+Verified/downloaded integrated artifacts: normal build15971649997, zipSHA `d60bb433f05577a535226bae7368a521dee2dd684ccd840cda8b47b998d8615b`; Ares matrix15971864010, zipSHA `dfc6d5aa1ecce1718d28cb58edd9dc3203fa4c54a239d451bc34509a0352b880`. Eight synthetic cases have full settings and required sample density; rolling host-duration-selected windows are not native/per-game FPS qualification.
+
+Release tag points to `b6e495f`; asset839633232 ZIP SHA `3e2ad73f79a50c26c68751b05ad718e2d47a0c7032adc35a6cf9c489f10b7fc4`. Published normal ROM SHA `4a5c249a72d2219aaaf8271c1b08915ad0bd1517f05b6eb79044ff7d57a50983` and normal ELF `1c1858a544f9dc5ff77c5774a4295cc7855f128ab7678530c67366c755384416` match the qualified PR55 binaries exactly. Production isolation passes with no laboratory symbols/diagnostic leases.
+
+## Immediate next action / stopping rules
+
+1. **HYPOTHESIS / cost admission:** recover already-recorded post-PR53 representative raw EPC samples and matching ELF; distinguish source revalidation, apu_write8, dispatcher and emitter. Do not reuse pre-PR53 mismatch counts as current frequencies. Existing coarse APU-static-minus-emitter ~3.061ms/frame is an attribution envelope, not removable comparison cost.
+2. Only if substantial source-comparison cost is evidenced, consider unchanged-value SPC write tag suppression while preserving the guest RAM store, I/O actions, clock debit and scheduler boundaries. Proposed initial stop: removable budget below0.5ms/frame, weak association with equal writes, or hot-write tax consuming it. This threshold is triage, not a measured saving. If raw data is unavailable, preserve the attribution gap; do not invent a hot loop or build a new profiler project.
+3. Reserve bounded MDMA→VRAM dispatch specialization until representative admission frequency and cost justify it. Historical entire DMA/HDMA ~1.49ms/frame and semaphore ~0.36ms/frame include unremovable work/waits; neither is a promised saving. Keep faithful-compositor/native-budget uncertainties visible without another unbounded missing-observer search.
+4. SMK exact graphics authority stays UNKNOWN until a bounded discriminator separates causes. No automatic hardware request, broad backend rewrite or tolerance relaxation. Final hardware validation remains required for 1.0, with a concrete future package and question.
+
+**Running experiments:** none. **Pending CI:** none. **Next session:** inspect actual master/CI and this evidence, then perform the cost-admission batch; preserve each new result before changing direction.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR55 merged; verify master CI and preserve batch evidence
 
 **master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0` (PR55 merge). **Tree:** `bc07ab2837887f7b97353ac4b184396a83b99707`, identical to qualified PR55 head `9f75a59daa26cf34a68e79cbcc1bca1074daa8c2`. **Phase/gate:** M3 / Gate C; no milestone change. **PR55:** MERGED-CONSUMED, DSP ARAM address-wrap compatibility correction. **PR56:** REJECTED / CLOSED unmerged; no measured virtual timing gain. Historical open PRs remain untouched.

@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-06",
+  "status": "VALIDATED",
+  "repository": "ironangelo/sodium64",
+  "pr": 58,
+  "branch": "phase5/spc-known-io-read",
+  "baseline": {
+    "commit": "b6e495f84b615f16922dbc7b897fc297d263d1b0",
+    "tree": "bc07ab2837887f7b97353ac4b184396a83b99707"
+  },
+  "candidate": {
+    "head": "150441359cdc799502d9a8cdcb46f214ca2cec87",
+    "tree": "b02950e2a0aa716058335c960ee1e6200a9894cb",
+    "local_reviewed_commit": "6bc5d8fb9d20e824ea3027077097a2f01ef79b06"
+  },
+  "hypothesis": "Avoid loading backing RAM before nine known SPC I/O handlers that overwrite the loaded value; preserve the guest bus-cycle debit and unchanged handlers.",
+  "implementation": {
+    "known_ports": [
+      "F2",
+      "F3",
+      "F4",
+      "F5",
+      "F6",
+      "F7",
+      "FD",
+      "FE",
+      "FF"
+    ],
+    "fallback_ports": [
+      "F0",
+      "F1",
+      "F8",
+      "F9",
+      "FA",
+      "FB",
+      "FC"
+    ],
+    "known_port_linked_instruction_delta": -8,
+    "ram_fallback_instruction_delta": 0,
+    "text_size_delta_bytes": 0,
+    "state_growth_bytes": 0,
+    "normal_and_remote_layout_unchanged": true,
+    "rsp_payloads_byte_identical": true,
+    "modified_reader_region_bytes": 96,
+    "changed_instruction_words": 21,
+    "changed_fallback_pointers": 7,
+    "other_code_byte_identical": true
+  },
+  "linked_validation": {
+    "flavors": [
+      "normal",
+      "PROFILE",
+      "HW_PROFILE",
+      "REMOTE"
+    ],
+    "cases_each": 260,
+    "emitted_negative_controls_each": 3,
+    "negative_controls": [
+      "missing guest cycle debit",
+      "incorrect fallback read",
+      "missing timer read-clear"
+    ],
+    "exact_parent_differential": {
+      "known_port_cases": 186,
+      "ram_fallback_cases": 74,
+      "ordered_writes_and_retained_state_equal": true
+    },
+    "test_sha256": "951b77b393970595188af2bca6bc0840627e8ade1c44da7ca617f4c1486a9fbc",
+    "independent_source_abi_and_proof_review": "PASS"
+  },
+  "laboratory": {
+    "ares_commit": "17813a3ccda21ab9bd45f09bfc2f91196dbf50ff",
+    "ares_binary_sha256": "a9b25ad1bb5fa422afb2041a58e906494a0f089d7588dfa7bcf75579d5ce4834",
+    "core": "R4300 recompiler; RSP interpreter patch; paraLLEl-RDP/lavapipe",
+    "settings": {
+      "apu_clock": 21,
+      "frameskip": 0,
+      "audio": 4,
+      "precision": 8,
+      "underclock": 0
+    },
+    "protocol": "Fresh private saves; no input; unchanged REMOTE observer and per-workload plan; terminal quiescent SyncFull then owned process termination.",
+    "measure": "Virtual VI intervals for the same completed guest-frame window; not host wall-clock FPS or native N64 FPS"
+  },
+  "representative_results": [
+    {
+      "workload": "Donkey Kong Country",
+      "guest_start": 120,
+      "guest_end": 1320,
+      "master_vi": 1323,
+      "candidate_vi": 1287,
+      "vi_reduction_percent": 2.7210884353741496,
+      "throughput_increase_percent": 2.7972027972027913,
+      "strict_comparison": "PASS",
+      "repeat_candidate_vi": 1287,
+      "repeat_strict_comparison": "PASS",
+      "repeat_full_frame_trace_byte_identical": true,
+      "repeat_trace_rows": 1323
+    },
+    {
+      "workload": "Super Mario World",
+      "guest_start": 3016,
+      "guest_end": 4216,
+      "master_vi": 1227,
+      "candidate_vi": 1227,
+      "vi_reduction_percent": 0,
+      "strict_comparison": "PASS"
+    },
+    {
+      "workload": "A Link to the Past",
+      "guest_start": 1861,
+      "guest_end": 2861,
+      "master_vi": 1000,
+      "candidate_vi": 1000,
+      "vi_reduction_percent": 0,
+      "strict_comparison": "PASS",
+      "note": "Already cadence-capped in this lab window; no extra-throughput claim."
+    }
+  ],
+  "observable_contract": [
+    "terminal RGB/RGBA",
+    "bounded PCM ring/rotation/head",
+    "DSP registers and active-voice mask",
+    "settings/control/guards",
+    "complete guest/render frame progression",
+    "FIFO bounds"
+  ],
+  "fresh_master_controls": "DKC and SMW reproduce their qualified tree-equivalent baseline cadence and strict terminal outputs.",
+  "exact_head_ci": [
+    {
+      "name": "Build and Validate",
+      "run": 47660764536,
+      "status": "success"
+    },
+    {
+      "name": "Native USB Bench Contracts",
+      "run": 47660764045,
+      "status": "success"
+    },
+    {
+      "name": "Profiling Memory Owners",
+      "run": 47660764048,
+      "status": "success"
+    },
+    {
+      "name": "Ares Profile Validation",
+      "run": 47660763837,
+      "status": "success"
+    }
+  ],
+  "artifacts": {
+    "normal": {
+      "id": 15992403086,
+      "zip_sha256": "e5609e91bc37b4ca077f596d9926c9d5b32b745cd37f247eede8c580ef0e235f",
+      "elf_sha256": "2a36c4297597a95568a39cc8515b4fc7eb9085d599c6c1863fc543d024357576",
+      "rom_sha256": "2ad3c6ca44779c82137481afacdc56bbea800c8c87725a98be4ac0057e372122",
+      "matches_reviewed_local_build": true,
+      "production_isolation": "PASS"
+    },
+    "ares_matrix": {
+      "id": 15993060525,
+      "zip_sha256": "eceb3ed1ac4111187aafad63b14e45557ae28a7fd82c7ac42913d0d01b1e19f8",
+      "workloads": 8,
+      "all_valid_sample_counts_at_least": 800,
+      "actual_valid_sample_min": 915,
+      "full_settings_verified": true
+    }
+  },
+  "decision": "Qualifies for integration under the predeclared approximately 2% lab value screen, strict bounded output checks, independent review and exact-head CI. Merge still pending when this receipt was first created.",
+  "limitations": [
+    "No native N64 FPS or hardware cache/bus/DMA/VI/AI conclusion.",
+    "Bounded endpoint image/audio/state equivalence is not whole-game fidelity, continuous DAC or input-latency certification.",
+    "Only DKC, SMW and ALttP representative windows tested in this candidate, not all ten supplied games.",
+    "Ares EPC boundary bias prevents fine instruction-cost shares or savings ceilings; see ares-jit-epc-boundary-2026-12-06.json.",
+    "Historical af090778 runtime/276-case proof was not recovered or reused; PR58 is a new implementation and proof.",
+    "No commercial ROMs, wrappers, private game hashes or raw commercial captures are in this public receipt.",
+    "M3/Gate C remains open; no Road milestone or 1.0 claim."
+  ],
+  "rejected_sibling": {
+    "pr": 57,
+    "status": "REJECTED",
+    "master_included": false,
+    "reason": "1.8141% DKC virtual VI reduction, 0% SMW: insufficient benefit for the declared batch screen. No further DMA variants.",
+    "evidence": "docs/evidence/pr57-disposition-2026-12-06.json"
+  }
+}

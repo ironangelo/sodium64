@@ -1,3 +1,20 @@
+# 2026-12-06 — RESUME HERE: PR55 DSP boundary fix and PR56 Mode7 candidate under qualification
+
+**Phase/gate:** M3 / Gate C. **Integrated master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`, unchanged.
+
+- **CANDIDATE / COMPATIBILITY PROOF:** [PR55](https://github.com/ironangelo/sodium64/pull/55), `phase5/dsp-aram-wrap`, public head `9f75a59daa26cf34a68e79cbcc1bca1074daa8c2`, tree `bc07ab2837887f7b97353ac4b184396a83b99707`. Tree exactly matches reviewed local5edf2b8; public REMOTE rebuild is byte-identical, ELF SHA256 `cc7860d139d3446c2dc27e4ea0ac122d0a7f5a98d931575461650651bdf9e9c9`. Five masks repair actual16-bit DSP ARAM reads for KON/LOOP directory, next BRR block and both payload bytes. Independent master-fail/candidate-pass case reads wrong IPL bytes on master. Existing57,344 BRR voice cases/six mutants retained;114 new effective-read/output cases plus five missing-mask mutants pass normal/PROFILE/REMOTE. No new guest-cycle debit, flags, arithmetic or AI path. Code layout moves; four extra payload instructions. This is fidelity, not a speed claim.
+- **CANDIDATE / PERFORMANCE HYPOTHESIS:** [PR56](https://github.com/ironangelo/sodium64/pull/56), `phase5/mode7-last-character`, public head `ecc8037a5f69e2287c2448f4501232554f501d0e`, tree `0f5cc590ec12d25d55fabdfb648461c80efa5836`. Exact reviewed local26937b4 tree; public REMOTE ELF `ed739e801912840aece3a5db3055fff578b96fa2fc391dbd40384f8e087ba218`. Scope narrowed to consecutive character reuse within each output texture: t6 invalidated after map loading, no reuse between textures/frames. Three scalar identities recover12 bytes, preserving fixed IMEM slots, all shared code/data and RSP Main.896 paired cases/573,440 texture bytes,256 bounds cases and two mutants pass. Independent source/owner review passes. No fence is removed; reduced DMA spacing still needs representative observation and cannot certify physical RDP lifetime.
+
+**PRIVATE RUN PLAN / IN PROGRESS:** first run exact PR56 SMK terminal2880, compare guest2400–2880 to733VI master baseline and final RGB/PCM/DSP/settings/queue. Result `private-lab/results/batch2-mode7-smk-2880`. Stop rather than extend this hypothesis if materially below initial~2% VI-reduction screen or if outputs change. If useful, repeat and broaden before disposition. Then exact PR55 runs fixed SMW3016–4216, DKC1120–1320, ALttP1861–2861 and SMK2400–2880 using the same existing plans, isolated fresh boots and terminal SyncFull. PR55 must preserve unaffected corpus outputs; address-wrap synthetic is the independent correctness oracle. Ares pinned17813a3, CPU JIT/RSP interpreter/software Vulkan, APU21/fs0/audio4/precision8 throughout. Actual public tree and standalone template/payload identity verified before launches. Commercial data remains private.
+
+**MEASURED BASELINES:** SMK733VI (2652→3385) and ALttP1000VI (1906→2906), terminal controls pass. Prior exact159f738 SMW long1234VI and DKC1305VI remain available with identical plans/harness. Virtual observations are not native FPS, continuous audio, full-game fidelity or input-latency certification.
+
+**CI:** exact public-head workflows submitted automatically; inspect final jobs/artifacts before promotion. **Other PRs:** historical21/32/40/41/42/46 untouched. PR54 remains deferred. Same-value SPC invalidation lacks attribution and is not being implemented.
+
+**Next:** complete paired lab observations and exact-head CI, decide PR55 and PR56 independently, update evidence/continuity. No automatic merge merely from green builds.
+
+---
+
 # 2026-12-06 — RESUME HERE: DSP boundary repair and bounded Mode7 reuse experiment
 
 **Phase/gate:** M3 / Gate C; **master:** `159f738b706e8bb42ba7f47cd68c63ebc57b2ee0`, unchanged and green. No new PR published yet; historical pending PRs remain untouched.

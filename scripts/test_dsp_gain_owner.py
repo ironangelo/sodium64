@@ -83,6 +83,91 @@ def scheduler_check(memory, symbols):
     return 2048
 
 
+def voice_base_check(memory, symbols, single=False):
+    """Independent PCM across base restoration, zero signals and BRR entry."""
+    cpu = CPU(memory.copy())
+    cpu.allow_rcp_writes = True
+    cpu.enforce_hilo_spacing = True
+    masks = (255,) if single else (0, 1, 2, 0x11, 0x55, 0xaa, 0x80, 255)
+    gains = (159,) if single else (0, 64, 127, 128, 159, 160, 191, 192, 223, 224, 255)
+    cases = 0
+    for mask in masks:
+        for gain in gains:
+            for due in (False, True):
+                for decode in (False, True):
+                    cpu.write(symbols['enabled'], mask, 1)
+                    cpu.write(symbols['audio_set'], 4, 1)
+                    cpu.write(symbols['dsp_timer'], 100, 2)
+                    cpu.write(symbols['noise_step'], 65535, 2)
+                    cpu.write(symbols['dsp_pointer'], 0xffc, 2)
+                    cpu.write(symbols['dsp_regs']+0x3d, 0, 1)
+                    left, right = 0, 0
+                    expected_envs = []
+                    for voice in range(8):
+                        offset = voice*16
+                        vol_l, vol_r = -128+voice*29, 127-voice*23
+                        nibble = (-8, -3, 0, 1, 2, 4, 6, 7)[voice]
+                        sample = 0 if voice == 2 else 1000+voice*113
+                        cpu.write(symbols['mode_funcs']+offset, symbols['gain_mode'])
+                        cpu.write(symbols['envelopes']+offset, 1024, 2)
+                        cpu.write(symbols['next_steps']+offset, 99 if due else 65535, 2)
+                        cpu.write(symbols['dsp_regs']+offset+7, gain, 1)
+                        cpu.write(symbols['dsp_regs']+offset, vol_l, 1)
+                        cpu.write(symbols['dsp_regs']+offset+1, vol_r, 1)
+                        cpu.write(symbols['cached_vols']+offset, vol_l*64, 2)
+                        cpu.write(symbols['cached_vols']+offset+2, vol_r*64, 2)
+                        cpu.write(symbols['counters']+offset, 0x3ff0 if decode else 0, 2)
+                        cpu.write(symbols['dsp_pitches']+offset, 32 if decode else 0, 2)
+                        address = 0x2000+voice*16
+                        cpu.write(symbols['cur_addrs']+offset, address, 2)
+                        cpu.write(symbols['apu_ram']+address, 0x80, 1)  # range8, filter0
+                        for byte in range(1, 9):
+                            cpu.write(symbols['apu_ram']+address+byte, (nibble & 15)*17, 1)
+                        for index in range(4):
+                            cpu.write(symbols['cur_samples']+voice*8+index*2, sample, 2)
+                        env = 1024
+                        if due and mask & (1 << voice):
+                            env = gain*16 if gain < 128 else (992, 1020, 1056, 1056)[(gain >> 5) & 3]
+                        expected_envs.append(env)
+                        if mask & (1 << voice):
+                            signal = nibble*128 if decode else sample
+                            left += signal*(vol_l*(env//16))//16384
+                            right += signal*(vol_r*(env//16))//16384
+                    cpu.pattern()
+                    before = cpu.regs.copy()
+                    cpu.regs[7] = 100000
+                    cpu.execute(symbols['dsp_sample'], stop=symbols['apu_execute'])
+                    expected = ((left & 65535) << 16) | (right & 65535)
+                    assert cpu.read(symbols['dsp_buffer']+0xffc) == expected, ('voice-base PCM', mask, gain, due, decode)
+                    assert [cpu.read(symbols['envelopes']+voice*16, 2) for voice in range(8)] == expected_envs
+                    assert cpu.regs[7] == 100000-672 and not cpu.cp_writes
+                    for reg in (2, 5, 6, 18, 19, 20, 21, 22, 23, 26, 27, 30):
+                        assert cpu.regs[reg] == before[reg], ('voice-base clobber', reg)
+                    cases += 1
+    return cases
+
+
+def voice_base_faults(memory, symbols):
+    cpu = CPU(memory.copy())
+    lane = symbols['skip_sample']+4
+    mutations = ((symbols['dsp_voice_base_a0']+8, 0),
+                 (symbols['dsp_voice_restore_a0'], 0),
+                 (lane, (cpu.read(lane) & ~65535) | 4))
+    for pc, word in mutations:
+        original = cpu.read(pc)
+        cpu.write(pc, word)
+        try:
+            try:
+                voice_base_check(cpu.memory, symbols, single=True)
+            except AssertionError:
+                pass
+            else:
+                raise AssertionError(('voice-base mutation escaped', hex(pc)))
+        finally:
+            cpu.write(pc, original)
+    return len(mutations)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('elf')
@@ -90,6 +175,8 @@ def main():
     memory, symbols = load_elf(args.elf)
     cases = check(memory, symbols)
     scheduled = scheduler_check(memory, symbols)
+    voice_base = voice_base_check(memory, symbols)
+    base_faults = voice_base_faults(memory, symbols)
     # Put the old destination register back in the actual linked SLL. The
     # independent sentinel invariant must reject it even if arithmetic agrees.
     entry = symbols['gain_time'] & 0x1fffffff
@@ -109,7 +196,7 @@ def main():
         pass
     else:
         raise AssertionError('old accumulator clobber accepted')
-    print(f'DSP_GAIN_OWNER PASS voices=8 GAIN_values=256 handler_cases={cases} scheduled_stereo={scheduled} faults=1; full waveform remains outside this gate')
+    print(f'DSP_GAIN_OWNER PASS voices=8 GAIN_values=256 handler_cases={cases} scheduled_stereo={scheduled} voice_base_samples={voice_base} faults={1+base_faults}; full waveform remains outside this gate')
 
 
 if __name__ == '__main__':

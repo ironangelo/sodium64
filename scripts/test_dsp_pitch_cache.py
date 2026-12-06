@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from linked_cpu_regression import CPU, load_elf
+from linked_cpu_regression import CPU, load_elf, sx32
 
 
 def pitch(low, high):
@@ -29,6 +29,13 @@ def main():
     assert cache % 16 == 0 and cpu.blob(cache, 128) == bytes(128)
     assert cpu.blob(regs, 128) == bytes(128)
 
+    def pitch_args(target, voice):
+        target.pattern()
+        target.regs[24] = voice*16
+        # This direct entry occurs after the sample loop established its base.
+        if 'dsp_voice_base_a0' in symbols:
+            target.regs[4] = sx32(symbols['mode_funcs']+voice*16)
+
     def write(voice, byte, value, low, high, expected):
         offset = 16*voice
         register = offset+2+byte
@@ -52,8 +59,7 @@ def main():
     entry = symbols['get_pitch']
     load_instructions = 0
     for voice in range(8):
-        cpu.pattern()
-        cpu.regs[24] = voice*16
+        pitch_args(cpu, voice)
         cpu.memory_writes.clear()
         steps = cpu.steps
         cpu.execute(entry, stop=symbols['get_pitch_counter'])
@@ -78,8 +84,7 @@ def main():
             low = mixed.read(regs+sample*16+2, 1)
             high = mixed.read(regs+sample*16+3, 1)
             assert mixed.read(cache+sample*16, 2) == low | (high << 8)
-            mixed.pattern()
-            mixed.regs[24] = sample*16
+            pitch_args(mixed, sample)
             mixed.execute(entry, stop=symbols['get_pitch_counter'])
             assert mixed.regs[8] == pitch(low, high), 'mixed pitch writes'
 
@@ -93,17 +98,21 @@ def main():
 
     entry = symbols['get_pitch']
     for voice in range(8):
+        counter = voice*7919
+        cpu.write(symbols['counters']+16*voice, counter, 2)
         for raw in range(65536):
             expected = pitch(raw&255, raw>>8)
             cpu.write(cache+16*voice, raw, 2)
-            cpu.pattern()
-            cpu.regs[24] = 16*voice
+            pitch_args(cpu, voice)
             before = cpu.regs.copy()
             cpu.memory_writes.clear()
             cpu.execute(entry, stop=symbols['get_pitch_counter'])
             assert cpu.regs[8] == expected and not cpu.memory_writes, (voice, raw, cpu.regs[8], expected, cpu.memory_writes)
             assert all(cpu.regs[i] == before[i] for i in range(32) if i not in (8,25))
-            assert cpu.regs[25] & 0xffffffff == (symbols['counters'] + 0x8000) & 0xffff0000
+            # The base-address path loads the counter in the branch delay;
+            # the indexed reference only forms its upper address there.
+            expected_counter = counter if 'dsp_voice_base_a0' in symbols else (symbols['counters']+0x8000) & 0xffff0000
+            assert cpu.regs[25] & 0xffffffff == expected_counter
 
     for invalid in range(128,256):
         cpu.write(addr, invalid, 1)
@@ -157,8 +166,7 @@ def main():
 
     def load_check():
         cpu.write(cache+7*16, 0xfffe, 2)
-        cpu.pattern()
-        cpu.regs[24] = 7*16
+        pitch_args(cpu, 7)
         cpu.execute(entry, stop=symbols['get_pitch_counter'])
         assert cpu.regs[8] == 0x3ffe, 'pitch load mask'
 

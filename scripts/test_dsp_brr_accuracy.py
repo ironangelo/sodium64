@@ -46,6 +46,9 @@ def run(cpu,s,case,voice=0):
     for offset,value in ((0,p1),(2,p2),(4,0),(6,0)):cpu.write(buffer+offset,value,2)
     cpu.pattern();cpu.regs[8]=0x200;cpu.regs[10]=0
     cpu.regs[14]=voice;cpu.regs[24]=16*voice+(s['mode_funcs'] if 'dsp_voice_base' in s else 0)
+    # Direct entry supplies the same voice base as the real sample scheduler.
+    # It remains preserved by the decoder, just like the stride in t8.
+    if 'dsp_voice_base_a0' in s:cpu.regs[4]=signed(s['mode_funcs']+16*voice,32)&((1<<64)-1)
     initial=cpu.regs.copy();hi,lo=cpu.hi,cpu.lo
     observed='dsp_brr_records' in s
     if observed:

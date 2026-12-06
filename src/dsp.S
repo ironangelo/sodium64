@@ -152,28 +152,31 @@ next_voice:
 
     // Handle an envelope step if the timer matches
     sll t8, t6, 4
-    lhu t0, next_steps(t8)
+dsp_voice_base_a0:
+    // Keep t8 as the shared handler's stride; a0 is already DSP scratch.
+    la a0, mode_funcs
+    addu a0, a0, t8
+    lhu t0, %lo(next_steps - mode_funcs)(a0)
     bne t0, gp, get_pitch
     nop
-    lw t0, mode_funcs(t8)
+    lw t0, 0(a0)
     jalr t0
     nop
+dsp_voice_restore_a0:
+    // Envelope scheduling may replace a0 with its timer-rate argument.
+    la a0, mode_funcs
+    addu a0, a0, t8
 
 get_pitch:
     // The write handler already maps each guest byte to the host lane.
     lhu t0, dsp_pitches(t8)
     andi t0, t0, 0x3FFF
     b get_pitch_counter
-    lui t9, %hi(counters)
-    nop // Preserve the following linked instructions and entry addresses.
+    lhu t9, %lo(counters - mode_funcs)(a0)
 
-    // Keep the old counter-load extent, using its first word in the branch.
-    lui t9, %hi(counters)
 get_pitch_counter:
-    addu t9, t9, t8
-    lhu t9, %lo(counters)(t9)
     addu t2, t9, t0
-    sh t2, counters(t8)
+    sh t2, %lo(counters - mode_funcs)(a0)
 
     // Decode a new 4-sample BRR chunk if the counter overflows
     xor t9, t9, t2
@@ -204,8 +207,8 @@ load_sample:
 
 skip_sample:
     // Get the cached volumes for each channel
-    lh t2, cached_vols + 0(t8)
-    lh t3, cached_vols + 2(t8)
+    lh t2, %lo(cached_vols + 0 - mode_funcs)(a0)
+    lh t3, %lo(cached_vols + 2 - mode_funcs)(a0)
 
     // Mix the sample on the left channel
     mult t0, t2
@@ -222,6 +225,8 @@ same_volume:
     b next_voice
     addu t4, t4, t1
 
+// Unreachable padding keeps the following text/data placement unchanged.
+.org dsp_sample + 0x180
 .align 5
 write_sample: // t4: left, t5: right
     // Write a sample to the buffer
@@ -248,9 +253,9 @@ write_sample: // t4: left, t5: right
     sw t1, 0x0004(t0) // AI_LENGTH
 
 .align 5
-decode_chunk: // t2: counter, t6: voice, t8: offset
+decode_chunk: // a0: voice base, t2: counter, t6: voice, t8: offset
     // Stay in the same BRR block until the counter overflows
-    lhu t0, cur_addrs(t8)
+    lhu t0, %lo(cur_addrs - mode_funcs)(a0)
     srl t3, t2, 16
     beqz t3, decode_samples
     nop
@@ -285,7 +290,7 @@ decode_samples:
     add v1, v1, t3
 
     // Configure things based on the BRR block header
-    sh t0, cur_addrs(t8)
+    sh t0, %lo(cur_addrs - mode_funcs)(a0)
     lbu t9, apu_ram(t0) // Header
     srl t1, t9, 4 // Shift
     andi t9, t9, 0xC // Filter
@@ -386,6 +391,9 @@ brr_group_dispatch:
     addiu v1, v1, 2
 .endm
 
+// The dispatch above skips this space. Preserve filter pointers and all
+// later handlers, including the shared DSP-write entry points and data.
+.org decode_chunk + 0xFC
 filter_end:
     BRR_GROUP 0
 filter_1:

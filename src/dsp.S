@@ -258,8 +258,10 @@ decode_chunk: // t2: counter, t6: voice, t8: offset
     // Move to the next 9-byte BRR block based on current flags
     lbu t9, apu_ram(t0) // Header
     andi t3, t9, 0x1 // End
-    beqz t3, decode_samples
     addi t0, t0, 9
+    beqz t3, decode_samples
+dsp_brr_advance_wrap:
+    andi t0, t0, 0xFFFF
     andi t3, t9, 0x2 // Loop
     beqz t3, end_voice
     nop
@@ -270,6 +272,8 @@ decode_chunk: // t2: counter, t6: voice, t8: offset
     sll t0, t0, 8
     sll t3, t3, 2
     add t0, t0, t3
+dsp_loop_dir_wrap:
+    andi t0, t0, 0xFFFF // The four-byte directory entry wraps in ARAM.
 
     // Load the loop address and start decoding from there
     lhu t0, apu_ram + 0x2(t0)
@@ -295,8 +299,14 @@ decode_samples:
     srl t3, t2, 13
     andi t3, t3, 0x6
     add t0, t0, t3
-    lbu t3, apu_ram + 1(t0)
-    lbu s0, apu_ram + 2(t0)
+    addiu t0, t0, 1
+dsp_brr_first_wrap:
+    andi t0, t0, 0xFFFF
+    lbu t3, apu_ram(t0)
+    addiu t0, t0, 1
+dsp_brr_second_wrap:
+    andi t0, t0, 0xFFFF
+    lbu s0, apu_ram(t0)
     sll t3, t3, 8
     or s0, s0, t3
     // Invalid ranges13-15 decode as0/-2048. Transform all four nybbles to
@@ -807,6 +817,8 @@ next_on:
     sll t0, t0, 8
     sll t1, t1, 2
     add t0, t0, t1
+dsp_kon_dir_wrap:
+    andi t0, t0, 0xFFFF // DIR + SRCN may cross the 64 KiB boundary.
 
     // Load the start address and reset the voice
     lhu t0, apu_ram(t0)

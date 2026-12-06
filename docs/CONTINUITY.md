@@ -6,6 +6,8 @@
 **DEFERRED / CLOSED, NOT MERGED:** PR54, DSP voice-address reuse; head `fc35a350bf23ccab61b50ce02039feeb23c468fd`, branch `phase5/dsp-voice-base` retained.
 **Experiments:** none left running.
 
+**Private checkpoint saved:** `Sodium64-avance-PR53-PR54-2026-12-06.md` and `Sodium64-evidencia-PR53-PR54-2026-12-06.zip` are retained with the project files. The 387-entry private bundle preserves the new lab/proof/capture receipts and selected matching ELF/maps, without commercial ROM payloads or a Git checkout. Reuse the separately retained pinned Ares runtime; do not rebuild the lab or ask Iron to reconstruct this batch from chat.
+
 [Durable batch evidence and disposition](docs/evidence/pr53-pr54-disposition-2026-12-06.json).
 
 ## What changed in master

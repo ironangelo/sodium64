@@ -1,3 +1,23 @@
+# 2026-12-06 — RESUME HERE: EPC interpretation corrected; direct MDMA comparison begins
+
+**master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged. **Candidate:** local `phase5/mdma-vram-dispatch`, runtime+test commit95d6a47; final test/CI-hook commit pending, no source mutation during a labelled runtime run. New public PR not yet opened. M3/Gate C; performance investigation authorized by Iron.
+
+## LAB LIMITATION / correction to preceding cost interpretation
+
+The two captured sample streams and counts are valid, but fine PC shares are **not causal per-function time fractions or strict savings ceilings** in pinned Ares R4300 JIT. All DKC1353 and SMW76 io_read8 hits land on its entry ANDI; tag-update instructions get no hits despite execution; cpu_io hits include the return after the writer. Source verification at Ares17813a3 establishes why: CPU::instruction checks pending interrupts before block->execute; generated code executes to a block/branch budget exit, synchronize raises Count/pending, and Exception::trigger records the resulting current PC. Work preceding the interruption can therefore be attributed to the next block/return PC.
+
+**Previous reading:** cpu_io1.745%/3.643% and apu_write8/revalidation0.86% were described as cost shares/envelopes. **New reading:** these are verified virtual sampled-PC frequencies only. Do not infer that tags are free, that I/O's first ANDI consumes8.43%, or that DMA cannot save beyond its PC-hit fraction. Tag proposals remain NOT ADMITTED for lack of current attributable cost/frequency and guard overhead, not because a native small-cost ceiling was measured. Raw captures/helper remain unchanged; no new profiler/emulator project follows.
+
+## Candidate proof and direct falsifier
+
+Linked MDMA candidate proof currently passes1048 paired cases,80247 source reads, independent ordered-byte oracle for admitted paths, and three emitted mutants (wrong high writer, source bank carry, omitted semaphore). Normal and REMOTE compile. Runtime dispatch count37→12 per byte and writer27 unchanged are architectural instruction counts, still valid independently of the sample bias. Caller/interrupt/TLB contract review and final CI-hook/test coverage finishing. No low-level RCP behavior changed.
+
+**LONG EXPERIMENT / baseline immediately next:** fresh exact-master REMOTE run, SMW no-input retired guest3016→4216, label `batch3-mdma-master-smw-4216`, port9302, pinned unchanged Ares/harness/plan. Newly rebuilt master REMOTE ELF SHA256 `cc7860d139d3446c2dc27e4ea0ac122d0a7f5a98d931575461650651bdf9e9c9`; map `0feb239d0758c90cc51a9b00bad18cb262a4f8ed2b5d98ec38d7993f4740cbe2`; template `5f65dd75d863331935b3f47c720fc109db7577a8867701918eb76df48cdd990f`. These match qualified PR55 binaries. Existing private wrapper prefix is checked against this template before launch; no commercial data published. CPU freezes at terminal; parent drains SyncFull under existing protocol and terminates its owned server with no guest resume.
+
+**Question/decision:** same-workload strict candidate pair will test actual virtual-VI movement, full-rate settings, frame progression/FIFO and terminal image/PCM/DSP. Approximately2% VI reduction in an uncapped representative window remains the declared value screen; no native-FPS interpretation. Candidate gains below that screen are parked without tiny variants; any semantic regression blocks promotion. Baseline mismatch against old identical build triggers a bounded control inquiry before interpretation. Next after baseline: exact candidate source/ELF checkpoint, SMW pair, then DKC/ALttP only if warranted.
+
+---
+
 # 2026-12-06 — RESUME HERE: current cost measured; one MDMA dispatch candidate admitted to comparison
 
 **master / gate:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged; M3 / Gate C. **New public PR:** none. Local `phase5/mdma-vram-dispatch` prototype at `sodium64-mdma-dispatch`; only src/dma.S edited so far. Historical open PRs untouched.

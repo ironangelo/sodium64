@@ -1,3 +1,19 @@
+# 2026-12-06 — RESUME HERE: performance batch3, current-cost admission
+
+**master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, unchanged; four exact-master CI families remain SUCCESS, qualified release from PR55 verified last batch. **Phase/gate:** M3 / Gate C; Iron explicitly asks to prioritize FPS toward60 without fidelity reduction. **New PR:** none yet. Historical open PRs untouched; PR54/56 not reopened.
+
+**BLOCKED / retained evidence gap:** bounded local ZIP/files/git/GitHub and private saved-file recovery did not locate the raw post-PR53 DKC1 native EPC capture or exact profiler ELF/source353d2fa76e4f0e485c1da1a08f984ad259d34585. The published aggregate3829samples/Count1004961440/interval262139 remains evidence, but cannot separate source revalidation from otherAPUstatic work. No title-private material is published. Stop repeated provenance searches; do not reconstruct a matching build or infer current mismatch frequencies from prePR53 counters.
+
+**HYPOTHESES under admission:** (1) unchanged-byte SPC store metadata suppression only if source-comparison savings exceed added write-path work; (2) bounded MDMA→VRAM mode1 dispatch specialization; (3) stable SPC polling collapse only if representative frequency and event/timer contracts justify it. No runtime implementation is admitted solely from aggregate subsystem shares. Prior tiny cached-dispatch/inline-RAM reads and Mode7cache results remain discarded/deferred.
+
+**NEXT MEASUREMENT / existing profiler reuse:** obtain current fine EPC attribution on master using its existing PROFILE=1 build and pinned Ares. Keep PROFILE and REMOTE separate as required by Makefile. A private read-only GDB observer will stop before guest execution at profile_init, verify full-rate settings, alternate existing VBlank boundaries, and save the existing S64P ring in bounded chunks (detect dropped/overwritten samples), with exact source/ELF/map/wrapper/guest-window identities. No new target sampler, hot-path instrumentation, runtime bypass or emulator fork. This measures lab sample locations for candidate admission, not native FPS. Original REMOTE private comparisons remain the representative timing/output regression path for any later runtime candidate.
+
+**Local worktree:** detached master at `sodium64-perf-master`; existing pinned SDK. Root owns emulator launches. Parallel reviews: CPU fine-cost attribution; DMA conservative transfer contract; scheduler/polling evidence. Before a long launch, record build hashes and exact window. If this requires broader tooling, stop expansion and select another bounded gate question.
+
+**Immediate action:** build exact master PROFILE; run DKC1 and, if necessary, SMW at comparable fixed guest windows; use fine attribution to admit/reject one material optimization, then preserve the decision before implementing it.
+
+---
+
 # 2026-12-06 — RESUME HERE: PR55 integrated and verified; PR56 rejected; next cost admission
 
 **Phase/gate:** M3 / Gate C remains active. **Integrated master:** `b6e495f84b615f16922dbc7b897fc297d263d1b0`, merge of PR55. **Qualified tree:** `bc07ab2837887f7b97353ac4b184396a83b99707`, identical to public candidate `9f75a59daa26cf34a68e79cbcc1bca1074daa8c2` and local reviewed `5edf2b8`. **No native FPS gain or gate closure claimed.**

@@ -1,3 +1,17 @@
+# 2026-12-08 — RESUME HERE: direct-I/O runtime/control frozen; value screen starts
+
+**Master887eb295 / M3-Gate C unchanged. No new runtime integration yet.**
+
+- **IMPLEMENTED / local experiment admitted:** direct-known-I/O runtime`4314df42343780f77014d2b89ef04bd8eab15fa7`, matched-layout generic control`4c99455129b041500ac045d9963c6f63d590082e`. Candidate REMOTE ROM`a54ab19ef3bea31cdac2cfe2c8f26cf7dc0e7c8a5e8cd62c58ae2c61bf8c54bb`; control REMOTE ROM`18955773c63fb7423cd65a72c35529f5a34ab0293e0f3d50733ee06c60edb6f5`.
+- **VERIFIED matched layout:** all1272 normal/1341 REMOTE symbols and allocated section layout match; every allocated byte is equal except10bytes within the original16-byte emitter callsite. Helpers/table retained in both. No separate production setting.
+- Runtime source frozen. Completed local proof:768 selector,372 helper,1062 generated executions and14 invalidation/reset scenarios, five injected faults rejected. Final variant proof/CI wiring/docs continue without changing runtime bytes. Local A/B may screen value before the remaining proof receipts; promotion still requires all correctness gates and exact-head CI.
+- **NEXT experiments before execution:** original-plan/harness DKC120→1320 matched-layout control then candidate, comparing both against fresh master1287VI. If worthwhile, repeat candidate and test stable SMW/ALttP/UMK3 controls. Do not attribute a relocation effect to specialized dispatch.
+- **MEASURED pending corpus coverage completed:** All-Stars+World guest600/VI607 (identifiable title); Super Metroid guest2400/VI2426, window1200→2400=1209VI (title identifiable, reference fidelity unqualified); UMK3 guest2400/VI3027, window1200→2400=1536VI (intro text screen). All terminal controls pass, settings21/0/0/4/8. These are fresh observations, not whole-game compatibility/native FPS.
+- **DURABLE checkpoint:** private batch5 archive saved and verified,305payloads/11completed runs at that snapshot,1816062bytes,SHA256`fead032f84a6069fa4ee8282f7d26d21f8ec15acd91dfc4ec398d678a97287de`; excludes commercial ROM payloads. UMK3 and later work to be added at final batch save.
+- Rejected reciprocal source is now durably preserved through connector publication at`phase5/dsp-step-reciprocal`, remote head`7df351c9fa5fdde61ad96f44ba1b481b6a69c54f`, tree`e3cc15750a5682602081277e55f36130e9eaefc9` exactly matches local45cec1e tree. No PR/merge; runtime measured at local3927c288, archival remote commit has equivalent runtime plus final disposition docs.
+
+---
+
 # 2026-12-08 — RESUME HERE: empty-OBJ has no observed value; corpus continuation and I/O proof
 
 **Master887eb295 / M3-Gate C unchanged.**

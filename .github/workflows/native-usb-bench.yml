@@ -42,6 +42,7 @@ jobs:
           python3 scripts/test_dsp_brr_accuracy.py build_usb_bench/sodium64-usb-bench.elf
           python3 scripts/test_dsp_koff_release.py build_usb_bench/sodium64-usb-bench.elf --json-output usb-koff-proof.json
           python3 scripts/test_dsp_pitch_cache.py build_usb_bench/sodium64-usb-bench.elf --json-output usb-pitch-proof.json
+          python3 scripts/test_dsp_step_reciprocal.py build_usb_bench/sodium64-usb-bench.elf --quick --json-output usb-dsp-step-proof.json
           python3 scripts/test_dsp1_vector_hilo.py build_usb_bench/sodium64-usb-bench.elf
           python3 scripts/test_dsp1_inverse_hilo.py build_usb_bench/sodium64-usb-bench.elf
           python3 scripts/test_dsp1_projection_hilo.py build_usb_bench/sodium64-usb-bench.elf
@@ -59,6 +60,7 @@ jobs:
             usb-decoder-cursor-proof.json
             usb-koff-proof.json
             usb-pitch-proof.json
+            usb-dsp-step-proof.json
             sodium64-usb-bench.z64
             build_usb_bench/sodium64-usb-bench.elf
             build_usb_bench/sodium64-usb-bench.map

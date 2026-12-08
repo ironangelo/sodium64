@@ -42,6 +42,25 @@ dsp_regs: .byte 0:0x80
 dsp_pitches: .word 0:0x20
 .popsection
 
+// Keep the reciprocal table after the existing initialized data. For every
+// 16-bit n and nonzero 16-bit d, high32((n + 1) * floor(0xFFFFFFFF / d))
+// equals floor(n / d), including d=1 and the disabled rate d=65535.
+.pushsection .data.dsp_step_reciprocal, "aw"
+.align 4
+dsp_step_reciprocals:
+    .word 0xFFFFFFFF / 65535, 0xFFFFFFFF / 2048, 0xFFFFFFFF / 1536
+    .word 0xFFFFFFFF / 1280, 0xFFFFFFFF / 1024, 0xFFFFFFFF / 768
+    .word 0xFFFFFFFF / 640, 0xFFFFFFFF / 512, 0xFFFFFFFF / 384
+    .word 0xFFFFFFFF / 320, 0xFFFFFFFF / 256, 0xFFFFFFFF / 192
+    .word 0xFFFFFFFF / 160, 0xFFFFFFFF / 128, 0xFFFFFFFF / 96
+    .word 0xFFFFFFFF / 80, 0xFFFFFFFF / 64, 0xFFFFFFFF / 48
+    .word 0xFFFFFFFF / 40, 0xFFFFFFFF / 32, 0xFFFFFFFF / 24
+    .word 0xFFFFFFFF / 20, 0xFFFFFFFF / 16, 0xFFFFFFFF / 12
+    .word 0xFFFFFFFF / 10, 0xFFFFFFFF / 8, 0xFFFFFFFF / 6
+    .word 0xFFFFFFFF / 5, 0xFFFFFFFF / 4, 0xFFFFFFFF / 3
+    .word 0xFFFFFFFF / 2, 0xFFFFFFFF / 1
+.popsection
+
 .align 4
 noise_sample: .hword 0x4000
 noise_step: .hword 0x8000
@@ -634,14 +653,26 @@ update_step: // a0: rate, t6: voice
     addi t2, t2, 0x7800
 
 calc_step:
-    // Calculate the timer value of the next step
+    // dsp_timer is 0..0x77FF, so base + offset is at most 63487.
+    // The exact reciprocal replaces division without changing its outputs:
+    // t0=quotient, t3=remainder, t2=base-remainder (then wrapped).
+    .set push
+    .set noat
     add t0, t0, t2
-    div t0, t1
+    lw t3, dsp_step_reciprocals(a0)
+    addiu $1, t0, 1
+    multu $1, t3
     mfhi t3
-    sub t2, t2, t3
+    subu t2, t2, t0 // -offset; first HI/LO hazard slot
+    move $1, t3 // Save quotient; second HI/LO hazard slot
+    multu t3, t1
+    mflo t1
+    subu t3, t0, t1 // Remainder
+    addu t2, t2, t1 // base - remainder
     bgez t2, set_step
-    nop
+    move t0, $1
     addi t2, t2, 0x7800
+    .set pop
 
 set_step:
     // Update a voice's step timer and cached volume
@@ -652,10 +683,12 @@ set_step:
     nop
 
 set_noise:
-    // Update the noise step timer
+    // Restore the original division's HI/LO return values. Voice callers
+    // instead obtain the same HI/LO from the unchanged volume multiplies.
+    mthi t3
     sh t2, noise_step
     jr ra
-    nop
+    mtlo t0
 
 .align 5
 update_vols: // t6: voice

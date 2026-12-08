@@ -1,3 +1,15 @@
+# 2026-12-08 — RESUME HERE: empty-OBJ has no observed value; corpus continuation and I/O proof
+
+**Master887eb295 / M3-Gate C unchanged.**
+
+- **MEASURED empty-OBJ:** DKC1287→1287VI and F-Zero1651→1651VI. DKC strict endpoint-equivalent; F-Zero bounded audio/control matches but its baseline image oracle remains unqualified. **DEFERRED for insufficient representative value**; do not merge based only on eliminated DMA bytes.
+- Mode7 source diagnosis supports an asynchronous texture-lifetime possibility: reusable small texture slots, command-busy-only sender wait, deferred paraLLEl-RDP queue consumption and host idle scheduling. This is **SUPPORTED HYPOTHESIS**, not proven cause or a native Sodium64 bug. Prior SMK evidence already limits this lab; do not rerun flag experiments or treat SMK as a qualified substitute.
+- **IN PROGRESS:** direct-known-I/O candidate correctness proof/independent review. Normal old data anchors fit existing padding; REMOTE appended code relocates initialized data by288bytes. **Required measurement control:** same candidate layout/helpers/table with only original generic callsite restored, separate exact local commit/artifact. Compare against both current master and that control to avoid attributing a cache/layout effect to dispatch.
+- **NEXT corpus experiments before execution:** complete the original interrupted pending checkpoints from fresh master: All-Stars+World600, Super Metroid2400, UMK32400, each no input and one terminal SyncFull. Record settings, exact artifact/workload identity, image/audio/control, VI and occupancy. These are coverage/baseline observations, not compatibility/reference-fidelity or native-FPS passes.
+- Local rejected reciprocal branch now has a documentation-only disposition commit45cec1e above runtime3927c288. Direct CLI push lacked credentials; repository connector publication remains available and no source was merged. Preserve this work through the batch archive/connector, not an unverified push claim.
+
+---
+
 # 2026-12-08 — RESUME HERE: empty-OBJ DKC neutral; direct known-I/O specialization admitted
 
 **Master887eb295 / M3-Gate C unchanged; no new integration.**

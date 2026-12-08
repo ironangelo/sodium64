@@ -1,3 +1,16 @@
+# 2026-12-08 — RESUME HERE: F-Zero baseline pixels unstable; empty-OBJ candidate A/B starts
+
+**M3 / Gate C. Master887eb295 unchanged.**
+
+- **MEASURED / LAB LIMITATION:** exact fresh master F-Zero repeat reproduces all VI points and1651VI window, PCM/DSP/settings/control/FIFO, yet **5860 of67200 pixels differ** from the first baseline within x12..267,y55..189. Both terminal SyncFull runs pass and each reports0 provisional→post-drain pixel changes. This same-build discrepancy prevents assigning the reciprocal candidate's6234-pixel difference to that arithmetic change. **F-Zero2400 is not currently a qualified exact visual regression oracle.**
+- **UNKNOWN cause:** workload initialization, Sodium64 renderer/live memory and pinned Ares/paraLLEl-RDP coherence remain candidates. Do not silently weaken pixel equality or call this a fixed GPU bug. Read-only source diagnosis is in progress.
+- Reciprocal candidate remains **REJECTED for this batch on value** independently: DKC0%, F-Zero0.181708%; proof and capture evidence preserved.
+- **IMPLEMENTED / bounded proofs PASS:** empty-OBJ candidate`19ae90ab68116b55f00cd75409929b28790d2d58`, branch`phase5/empty-obj-priorities`. REMOTE ROM SHA256`a85e77c9c8355ecb9b4e3efd65944b7adb6d448ca32d12f45cd17204cce120e9`. Four exact occupancy flags use existing unused DMEM; empty passes skip unchanged cache/list traffic. Both4096B RSP images and fixed entry/overlay sizes retained. Normal/REMOTE linked proofs:72 rebuilds,204 entry/transitions,8 rejected faults,2 overlay swaps,129 baseline-matched VRAM/dirty DMA; existing decoder/window/color/CGRAM/branch-delay gates pass.
+- **NEXT EXPERIMENT before execution:** candidate19ae90a DKC120→1320 against fresh1287VI baseline, exact original plan/harness and full-rate settings; strict pixels/PCM/DSP/control/ownership/complete-trace/FIFO comparison. If material and correct, repeat and test SMW/ALttP controls; treat F-Zero visual gate as unresolved until a qualified control is available.
+- **REJECTED repeat lead:** constant-address SPC RAM-read specialization is already covered by R46/14cab2b4 and its insufficient measured native value. A new weaker helper variant has no new evidence; do not reimplement it. Frequent-path search continues without reopening that line.
+
+---
+
 # 2026-12-08 — RESUME HERE: reciprocal fails value screen; F-Zero pixels require repeat control
 
 **Master887eb295 / M3-Gate C unchanged. No new PR merged or opened.**

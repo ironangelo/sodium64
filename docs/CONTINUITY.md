@@ -1,3 +1,17 @@
+# 2026-12-08 — RESUME HERE: F-Zero baseline reproduced exactly; fresh A/B controls starting
+
+**M3 / Gate C ACTIVE. Master `887eb29549031f755e43b41c64f2cb1a481c7f46` unchanged. No new candidate merged.**
+
+- **MEASURED:** fresh `batch5-master-fzero-2400` completed terminal SyncFull; all2401 frame records present, guest=render throughout, ownership guards intact, settings21/0/0/4/8. Virtual VI at guest0/600/1200/1800/2400 = **0/652/1349/2144/3000**. Window1200→2400 = **1651 virtual VI**, reproducing every historically recorded point. This recovers comparability, not native FPS or reference SNES fidelity.
+- **OPEN QUESTION:** terminal F-Zero image preserved privately; visual fidelity still requires an independent SNES reference. No pass based on merely reaching the attract scene.
+- **VERIFIED:** fresh REMOTE map equals the archived map after only SDK-prefix normalization. ELF and ROM are byte-identical without normalization.
+- **VERIFIED:** SDK runtime backup and checksum manifest saved successfully with durable receipts; tools, emulator, private originals and harness are now recoverable without relying on this transient workspace.
+- **IN PROGRESS:** bounded DSP reciprocal candidate implementation/proof in isolated `phase5/dsp-step-reciprocal`; no A/B performance result yet.
+- **NEXT EXPERIMENT (checkpoint before execution):** fresh current-master DKC120→1320 baseline using restored unchanged terminal-only plan/harness, current REMOTE ELF/ROM, full-rate settings. Follow with fresh SMW3016→4216 and ALttP1861→2861 controls. Compare qualified candidate to same payload/plan/adapter, exact endpoint pixels, bounded PCM/DSP, control state, complete trace and presentation FIFO bounds.
+- Renderer empty-priority skip remains HYPOTHESIS; a separate read-only terminal observation adapter is being prepared to establish occupancy, without modifying the preserved baseline harness. No renderer code admitted yet.
+
+---
+
 # 2026-12-08 — RESUME HERE: private lab restored; exact baseline reproduced; batch5 admitted
 
 **Phase: M3 / Gate C ACTIVE. Integrated master remains `887eb29549031f755e43b41c64f2cb1a481c7f46`. PR58 MERGED-CONSUMED; PR57 REJECTED/CLOSED.** Iron explicitly authorized restoring the environment and immediately continuing independent performance PRs. Historical PRs46/42/41/40/32/21 remain untouched.

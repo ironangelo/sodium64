@@ -1,3 +1,15 @@
+# 2026-12-08 — RESUME HERE: direct-I/O DKC gain is mostly layout; UMK3 discriminator next
+
+**Master887eb295 / M3-Gate C unchanged; no new runtime merge.**
+
+- **MEASURED DKC120→1320:** master1287VI; matched-layout generic control1284; specialized candidate1283. Both strict endpoint comparisons pass. Total versus master is0.310800%, but the isolated dispatch contribution is only**0.077882% (1VI/1284)**. Do not present the relocation effect as a dispatch win.
+- Final candidate proof/CI/docs commit`f939d17c16c53448b2da6bb19bd7cfb4c4c02ead` leaves runtime source and all ELF/ROM hashes identical to measured4314df4. Required linked suites and independent review pass; native FPS still unmeasured.
+- **Next experiment before execution:** UMK3 matched-layout control then candidate, same no-input terminal2400 observer plan, window1200→2400 against fresh master1536VI. This tests a different uncapped driver workload before rejecting the specialized candidate on value.
+- **READ-ONLY / not admitted:** investigate whether existing compile-clock invalidation permits removing repeated runtime clock loads from generic SPC bus helpers; first inspect rejected history and clock/ABI invariants. No new implementation authorized.
+- Deferred empty-OBJ source is now preserved on`phase5/empty-obj-priorities`, remote head`3f69114d71cd28a2e9c08ef93ed31ad81cd1eba8`, tree`4ae1a628ce4b3c6aabd49972a28c9e87e9906ebb` exactly equal to local docs-onlydea2380 above measured19ae90a. No PR/merge.
+
+---
+
 # 2026-12-08 — RESUME HERE: direct-I/O runtime/control frozen; value screen starts
 
 **Master887eb295 / M3-Gate C unchanged. No new runtime integration yet.**

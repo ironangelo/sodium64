@@ -1,3 +1,15 @@
+# 2026-12-08 — RESUME HERE: reciprocal fails value screen; F-Zero pixels require repeat control
+
+**Master887eb295 / M3-Gate C unchanged. No new PR merged or opened.**
+
+- **MEASURED reciprocal F-Zero:** candidate3927c288 window1200→2400 = **1648 vs1651 virtual VI**, reduction**0.181708%**. Strict comparator reports **DIFFERENCE_BLOCKS_PROMOTION**: final RGB/RGBA5551 differs; bounded PCM/DSP, payload/plan/harness, settings, non-timing control state, guards and FIFO contracts all match.
+- **DECISION — REJECTED for this integration batch / proof preserved:** DKC0% and F-Zero0.18% do not establish representative value near the~2% screen, and F-Zero pixels also block promotion. Do not merge this change based on exact arithmetic or native instruction rationale. No claim yet that the pixel difference is caused by a functional DSP bug.
+- **OPEN QUESTION / next experiment before execution:** repeat unchanged master F-Zero2400 with the exact original plan/adapter/supervisor to separate baseline image reproducibility from change-dependent timing. Label`batch5-master-fzero-2400-repeat`, same master ELF/ROM and settings. If baseline repeats exactly, investigate change-dependent renderer timing; if baseline differs, classify a lab/workload reproducibility issue before using these pixels as a regression oracle. Either outcome leaves reciprocal value insufficient.
+- Renderer empty-OBJ implementation is being proven independently; fixed RSP slots4096B retained in first build. Frequent DSP/APU and CPU/memory paths are under read-only investigation for further candidates.
+- Preserve negative results, the exact-pin Ares timing audit and all private captures. No native FPS inference.
+
+---
+
 # 2026-12-08 — RESUME HERE: reciprocal DKC value absent; F-Zero discriminating test next
 
 **M3 / Gate C. Master887eb295 unchanged. No new PR or integration yet.**

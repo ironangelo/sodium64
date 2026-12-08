@@ -161,6 +161,9 @@
 #define CHAR_DATA (SCRN_DATA + 0x80)
 #define MODE7_BOUNDS (CHAR_DATA + 0x80)
 #define CACHE_BASES (MODE7_BOUNDS + 0x10)
+// Empty flags belong to the existing OAM priority lists. Zero also means
+// unknown after reset, so an unbuilt list keeps the original drawing path.
+#define OBJ_PRIORITY_EMPTY (CACHE_BASES + 0xC)
 // Start of section values
 #define BGHOFS (CACHE_BASES + 0x10)
 #define BGVOFS (BGHOFS + 0x8)

@@ -189,8 +189,7 @@ vram_loop:
     addi t1, t1, -0x400
     mtc0 zero, COP0_SEMAPHORE
 
-    // Load the VRAM dirty table for the current frame
-    li a0, TILE_TABLE
+    // Load the VRAM dirty table; the copy loop preserves a0 = TILE_TABLE.
     jal dma_read
     lw a1, DIRTY_PTR(sp)
 
@@ -303,8 +302,7 @@ cache_object:
 
     // Skip the object if it doesn't occupy any visible scanlines
     add t4, s8, s1
-    sle t5, t4, zero
-    bnez t5, cache_next
+    blez t4, cache_next
 
     // Get the object's X-coordinate, wrapped past pixel 256
     srl t5, t1, 16
@@ -341,6 +339,13 @@ finish_cache:
     // Mark the end of the cache list
     addi t0, zero, -1
     sw t0, (t6)
+
+    // Preserve exact empty-list knowledge across sections/overlay swaps.
+    // The cursor starts at 0x240 and advances by four; only zero records
+    // satisfy this comparison. Reset zero remains conservative/unknown.
+    srl t0, t7, 12
+    sltiu t1, t6, TILE_TABLE + 0x204
+    sb t1, OBJ_PRIORITY_EMPTY(t0)
 
     // DMA the current priority's cache list to RDRAM
     li a0, TILE_TABLE + 0x200
@@ -859,6 +864,10 @@ draw_obj:
     beqz t1, next_layer
     andi a3, t0, 0x3 // Priority
 
+    // Empty lists need no cache/status DMA or temporary window commands.
+    lbu t1, OBJ_PRIORITY_EMPTY(a3)
+    bnez t1, next_layer
+
     // Check if the object character base or gap changed
     lbu t1, OBSEL
     lhu t2, CACHE_BASES + 8
@@ -907,13 +916,6 @@ start_objects:
     lbu t2, WIN_COUNT
     beqz t2, obj_windows_done
     li t8, 0
-    b obj_window_segment
-    nop
-
-obj_no_windows:
-    // Negative bound index marks the unwindowed fast path at list completion.
-    b obj_restart_objects
-    li t8, -1
 
 obj_window_segment:
     // Restrict RDP drawing to the current visible OBJ span while preserving
@@ -946,6 +948,12 @@ obj_window_segment:
 obj_restart_objects:
     b next_object
     li a3, TILE_TABLE + 0x200 // Cache index
+
+obj_no_windows:
+    // This cold branch placement lets the windowed path fall into its span.
+    // Negative bound index marks the unwindowed path at list completion.
+    b obj_restart_objects
+    li t8, -1
 
 check_object:
     // Get the object's coordinates and size

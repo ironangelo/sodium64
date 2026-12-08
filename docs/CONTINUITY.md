@@ -1,3 +1,25 @@
+# 2026-12-08 — RESUME HERE: execution environment OFFLINE; UMK3 I/O test never started
+
+**BLOCKED — execution infrastructure, not user approval. Master remains887eb295 / M3-Gate C. No performance PR merged.**
+
+The environment first reported reconnecting, then offline. Launching the next UMK3 control failed before process creation: exec-server capability query / WebSocket connection returned **502 Bad Gateway**. There is no launched UMK3 I/O run to wait for and no inferred result.
+
+## Last completed result and next action
+
+- Direct-I/O DKC: master1287VI, matched-layout control1284VI, candidate1283VI; strict image/audio/DSP/control/trace/FIFO comparisons PASS. The isolated dispatch improvement is only0.077882%, so no promotion yet.
+- Candidate final localHEADf939d17c16c53448b2da6bb19bd7cfb4c4c02ead (runtime4314df42343780f77014d2b89ef04bd8eab15fa7), control4c99455129b041500ac045d9963c6f63d590082e; required normal/REMOTE semantic proofs and five mutation controls passed. Runtime source remained frozen.
+- On reconnect: verify worktrees/artifact hashes, run UMK3 layout-control then candidate using existing observer/plan and window1200→2400, master reference1536VI. Do not rerun already completed controls unless identity/recovery demands it.
+- New compile-clock generic-helper lead is read-only, not an implementation or measured gain.
+
+## Durable versus transient evidence
+
+- Restored Ares runtime, SDK runtime, original inputs and earlier recovery artifacts are durable. The saved batch5 private checkpoint contains305payloads/11completed runs, SHA256fead032f84a6069fa4ee8282f7d26d21f8ec15acd91dfc4ec398d678a97287de, with no commercial ROM payloads.
+- Rejected reciprocal and deferred empty-OBJ source/dispositions were published and verified on their separate phase5 branches, heads7df351c9fa5fdde61ad96f44ba1b481b6a69c54f and3f69114d71cd28a2e9c08ef93ed31ad81cd1eba8. Neither is proposed for merge.
+- **Recovery risk:** the latest direct-I/O source/proof/control and the later UMK3/master plus I/O-DKC raw captures were committed/saved locally but were not included in that earlier checkpoint or published before the disconnect. Their measured summaries and exact identities survive here; do not claim those raw files are durably archived until reconnect/publication verifies it.
+- Preserve existing F-Zero/SMK Mode7 image LAB LIMITATION and all insufficient-value decisions below. Do not merge a candidate just because the environment is unavailable.
+
+---
+
 # 2026-12-08 — RESUME HERE: direct-I/O DKC gain is mostly layout; UMK3 discriminator next
 
 **Master887eb295 / M3-Gate C unchanged; no new runtime merge.**

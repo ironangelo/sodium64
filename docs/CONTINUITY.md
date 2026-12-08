@@ -1,14 +1,45 @@
-# 2026-12-08 — RESUME HERE: I/O source recovered remotely; normal ELF reproduced; local executor still OFFLINE
+# 2026-12-08 — RESUME HERE: source and binary recovery VERIFIED; next measurement BLOCKED by offline executor
 
-**BLOCKED on local execution. Master887eb295 remains integrated truth. No new performance PR merged.**
+**M3 / Gate C ACTIVE. Integrated master: `887eb29549031f755e43b41c64f2cb1a481c7f46` (PR #58). No new performance PR opened or merged in this batch. User authorization to continue implementation and integrate worthwhile independent PRs remains in effect. The blocker is execution infrastructure, not permission.**
 
-- Local execution and upload retry still fail with502 before process creation. The UMK3 I/O control/candidate experiments have **not started**.
-- **Recovered source/proofs:** `phase5/apu-direct-known-io-recovery`, HEAD`466281b39e6b49bf0d484726756e7bade7ac6174`, tree`9e3423183982d34956442c892aa887a00e49899a`. Exact observed edits were replayed onto887eb295; independent review found no source/contract discrepancy. This is a new recovery commit, not a claim to recreate localf939d17 identity.
-- **Recovered matched-layout control:** `phase5/apu-direct-known-io-control-recovery`, HEAD`d9998e040aa022fdd433919aeb24e5557ba5e0b0`, tree`f5f482b5eeb59e5d90eb5e3026e9014a1d0cccc8`; original generic callsite restored with appended runtime retained.
-- **VERIFIED fresh CI normal runtime:** Build and Validate run`48115920510`, build job`147653167304` succeeds and prints ELF SHA256`685fc2c166217906269bd9a15839e2a014af5f9beca4231b95c7872b259fd158`, exactly the pre-disconnection candidate. Recovered linked proof passes768selector/372helper/1062generated/14invalidation cases and five fault controls. Profile build and release isolation also succeed; full workflow smoke remains in progress at this checkpoint.
-- **RUNNING remote identity experiment:** verification-only branch`phase5/apu-io-recovery-verification`, HEAD`654ff2188bc1829f52fa23a2b76bedaff0b30bd6`, only adds a CI workflow to recovery466281b. Run`48116774378` rebuilds exact candidate466281b and controld9998e0 REMOTE artifacts, checks their four recorded ELF/ROM hashes and executes the linked proof against the actual control ELF. This workflow contains no commercial inputs or production runtime change. On success record artifacts/hashes; on failure inspect the discrepancy, do not declare recovery exact.
-- Last DKC observation remains1287master /1284layout-control /1283candidate, with only0.077882% isolated dispatch gain. No value gate passed. UMK3 planned window remains1200→2400, master reference1536VI.
-- **Raw capture limitation remains:** latest UMK3/master and I/O-DKC raw files could not be uploaded after disconnect. Their summaries/source identities survive; the earlier305-payload/11-run checkpoint and restored SDK/Ares/input sources remain durable. Source/proof loss risk is now substantially resolved by the verified remote recovery.
+## Current decision and immediate action
+
+1. **BLOCKED:** the local executor reports OFFLINE and a final harmless `pwd` probe again failed before process creation with HTTP 502. No emulator or UMK3 I/O experiment is running.
+2. On reconnection, first verify the available worktrees and recorded binary hashes. If a fresh environment is required, restore the saved SDK/Ares/private batch checkpoint and original private inputs; use the recovery source branches below. Do not ask Iron to reconstruct work already preserved.
+3. Run UMK3 matched-layout I/O control, then I/O candidate, using the existing terminal-observer harness and no-input plan, guest window 1200→2400. The measured master reference is **1536 virtual VI intervals**. Preserve exact source/ELF, complete trace, endpoint image/audio/DSP/control/FIFO, settings, and limitations.
+4. Judge value against the matched-layout control. DKC isolated dispatch gain is only **1/1284 = 0.077882%**. No value gate has passed. If UMK3 is also negligible, reject/defer this candidate and resume evidence-led bottleneck selection; do not manufacture a PR to satisfy a count.
+5. Preserve the F-Zero/SMK Mode7 pixel-repeatability LAB LIMITATION. Do not mask differing pixels, reopen exhausted Mode7 flags/R46 RAM specialization/CPU fusion/dirty-VRAM work without new evidence, or equate virtual VI with native N64 FPS.
+
+## Verified source recovery after disconnection
+
+- Candidate recovery branch: `phase5/apu-direct-known-io-recovery`, HEAD **`466281b39e6b49bf0d484726756e7bade7ac6174`**, tree `9e3423183982d34956442c892aa887a00e49899a`.
+- Matched-layout control recovery branch: `phase5/apu-direct-known-io-control-recovery`, HEAD **`d9998e040aa022fdd433919aeb24e5557ba5e0b0`**, tree `f5f482b5eeb59e5d90eb5e3026e9014a1d0cccc8`.
+- Exact retained source edits/proof changes were replayed onto master; independent review found no source/contract discrepancy. These are new recovery commits, not a claim to reproduce the original local commit identity `f939d17c16c53448b2da6bb19bd7cfb4c4c02ead` / control `4c99455129b041500ac045d9963c6f63d590082e`.
+- **VERIFIED NORMAL binary:** fresh Build and Validate run **48115920510**, build job **147653167304**, reports ELF SHA256 `685fc2c166217906269bd9a15839e2a014af5f9beca4231b95c7872b259fd158`, exactly the pre-disconnection candidate. Build, profile-build and release-isolation succeed. At closeout, emulator-smoke remains in progress installing Mupen64Plus dependencies; do not label the entire workflow green.
+- **VERIFIED REMOTE candidate AND control:** Recovery Runtime Identity run **48116774378**, job **147656205333**, completed **SUCCESS**. It rebuilds the two exact recovery commits and asserts all four pre-disconnection ELF/template-ROM hashes below. The linked proof also passes against the actual rebuilt control ELF: 768 selector, 372 helper, 1062 generated-execution and 14 invalidation cases; five negative controls are rejected.
+- Candidate REMOTE ELF: `c7c0ce329220ef0c2cf0e9fa0efeb28c7e3bc8ffa2f787edc104f889ff2b99c9`; template ROM: `a54ab19ef3bea31cdac2cfe2c8f26cf7dc0e7c8a5e8cd62c58ae2c61bf8c54bb`.
+- Control REMOTE ELF: `701bd6ea50fa22d6d2d1426dbedc1d89bef27a7f3911a9eb3fc74af0ce62b137`; template ROM: `18955773c63fb7423cd65a72c35529f5a34ab0293e0f3d50733ee06c60edb6f5`.
+- Verification-only branch `phase5/apu-io-recovery-verification`, HEAD `654ff2188bc1829f52fa23a2b76bedaff0b30bd6`, adds only the identity workflow. Its separate default Build and Validate run 48116774264 remains in progress at closeout. No production runtime change or commercial input was added for verification.
+- Successful recovery artifact: **`recovered-io-remote-identities`**, artifact **16191379687**, 219762 bytes, SHA256 `34a57a00531c372e18dc37f531f8e2c4e1433aa284403884c1d10752e85971c8`; recorded expiry **2027-03-08**. Contains proof JSON, build logs, candidate/control ELF/map/template ROM. Source commits and asserted hashes remain the reproducible record beyond artifact retention.
+- Authority: verified linked semantics and exact binary identity; **not** a native performance, whole-game compatibility, visual fidelity, or 60 FPS certification.
+
+## This batch's measured decisions
+
+| Candidate | Measured result | Disposition |
+| --- | --- | --- |
+| Exact DSP reciprocal division | DKC 1287→1287 VI; F-Zero 1651→1648 VI (0.181708% fewer). F-Zero strict pixel oracle is unqualified. | **REJECTED for insufficient representative value.** Source preserved at `phase5/dsp-step-reciprocal`, HEAD `7df351c9fa5fdde61ad96f44ba1b481b6a69c54f`. |
+| Skip known-empty OBJ priorities | DKC 1287→1287 VI; F-Zero 1651→1651 VI. Linked renderer/window/overlay/DMA proofs pass. | **DEFERRED for insufficient measured value.** Source preserved at `phase5/empty-obj-priorities`, HEAD `3f69114d71cd28a2e9c08ef93ed31ad81cd1eba8`. |
+| Known direct SPC I/O dispatch | DKC master 1287, matched-layout generic control 1284, candidate 1283 VI. Strict endpoint comparisons pass. Total vs master 0.310800%; isolated dispatch only 0.077882%. | **CANDIDATE / BLOCKED** pending UMK3 discriminator. No merge-worthy value demonstrated. |
+
+Fresh master control windows reproduce DKC 1287, SMW 1227, ALttP 1000 and F-Zero 1651 VI with full-rate APU 21, frameskip 0, underclock 0, audio 4, precision 8. New bounded corpus observations include All-Stars title (guest600/VI607), Super Metroid (guest2400/VI2426; window1200→2400 =1209), and UMK3 (guest2400/VI3027; window1200→2400 =1536). These observations do not certify full-game compatibility; Metroid background fidelity remains unqualified.
+
+## Persistence and remaining evidence gap
+
+- Restored original ten ROM archives, Ares runtime, SDK runtime and previous private evidence remain saved. No commercial ROM or identifying commercial-input manifest was committed to GitHub.
+- Private checkpoint **Sodium64-batch5-checkpoint-2026-12-08.zip**: 305 payloads / 11 completed runs, SHA256 `fead032f84a6069fa4ee8282f7d26d21f8ec15acd91dfc4ec398d678a97287de`, Library file `libfile_a82116c02944819183566f7a51d2eb9b`.
+- SDK checkpoint **sodium64-sdk-runtime-2026-12-08.tar.gz**: SHA256 `0ad5f028d583657cd1ae9b933edca7911f08421f209b2a7914d96723397f1227`, Library file `libfile_48251083fcd08191a97373238e12b41d`. Ares runtime: `libfile_722046346ab88191bf4ab3b65f6ed967`.
+- **Remaining narrow gap:** latest UMK3/master and I/O-DKC raw captures/comparison JSON were outside the earlier private checkpoint and could not be uploaded after the executor disconnected. Their measured summaries and identities survive here. Do not claim those particular raw files are durably archived; recover them first if the local filesystem returns.
+- The earlier historical warning that I/O source/proofs were unpreserved is **SUPERSEDED by the verified source and binary recovery above**. It still applies to those later raw capture files.
 
 ---
 

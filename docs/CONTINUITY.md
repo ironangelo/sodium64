@@ -1,3 +1,17 @@
+# 2026-12-08 — RESUME HERE: empty-OBJ DKC neutral; direct known-I/O specialization admitted
+
+**Master887eb295 / M3-Gate C unchanged; no new integration.**
+
+- **MEASURED:** empty-OBJ19ae90a DKC120→1320 is **1287→1287 virtual VI (0%)**, strict endpoint-equivalence PASS. No DKC value claimed.
+- **NEXT experiment before execution:** same empty-OBJ artifact/plan/original harness at F-Zero2400, against reproduced1651VI baseline. F-Zero image oracle remains **LAB LIMITATION** due same-build5860-pixel instability; virtual VI/audio/control are reproducible, but any pixel mismatch cannot be accepted as a qualified visual pass. Use this run only to assess whether there is representative timing value worth further validation.
+- **Related prior evidence recovered:** archived SMK repeatability audit already observed the same class of same-build Mode7 image instability with identical trace/VI/audio/control. Switching to SMK is not an established workaround. Asynchronous texture acquisition is a supported possibility, not a demonstrated root cause; avoid repeating previously closed flag experiments.
+- **HYPOTHESIS / bounded admission:** independent `phase5/apu-direct-known-io` from887eb295. In direct addressing only, dispatch the nine already-known SPC ports F2–F7/FD–FF through compile-selected helpers, retaining a runtime P-page check and unchanged ordinary-RAM fallback. Preserve every read/read-clear/DSP/timer effect, guest bus debit and scheduler/JIT invalidation contract. Other operands/addressing modes unchanged. Potential saves generic dispatch work; new proof/A-B required, no gain yet.
+- This is distinct from rejected R46 ordinary-RAM specialization: R46 excluded these ports, and integrated PR58 gives fresh evidence that known-I/O wrapper overhead can affect DKC. No indexed RAM read/write extension admitted.
+- S-CPU store return-slot and transfer/logic address-materialization micro-savings are **DEFERRED / UNPRICED**, not empirically rejected; no representative~2% evidence. Do not implement merely from tiny instruction counts.
+- Reciprocal remains rejected for value; captures, proof and source preserved pending durable batch archive.
+
+---
+
 # 2026-12-08 — RESUME HERE: F-Zero baseline pixels unstable; empty-OBJ candidate A/B starts
 
 **M3 / Gate C. Master887eb295 unchanged.**

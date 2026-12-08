@@ -1,3 +1,36 @@
+# 2026-12-08 — RESUME HERE: interrupted batch4 reconciled; latest integrated state preserved
+
+**Phase: M3 / Gate C ACTIVE. Integrated master: `887eb29549031f755e43b41c64f2cb1a481c7f46`, tree `b02950e2a0aa716058335c960ee1e6200a9894cb`. PR58 remains MERGED-CONSUMED; PR57 remains REJECTED/CLOSED.** This recovery audit changes operational documentation only. Historical open PRs46/42/41/40/32/21 remain untouched. No new runtime candidate, performance result, milestone or architecture is claimed.
+
+## VERIFIED recovery evidence
+
+- The interrupted turn's last durable checkpoint is `263d8a65005430c5b1564f9ae29550ed832ef8e6`, committed **2026-12-06 16:09:42 UTC / 13:09:42 America/Santiago**. Its parent `fc5108b0e0bcd0b07d74f8fe9760a65b10cee8f8` started batch4 at13:01:43 Chile. Prior `fd52f63590b83f7decf028a79299c7348fd52d33` closed batch3 at11:56:06 Chile.
+- Live master, the direct PR collection, branch search and exact matching-ref lookup show no later integrated change, no PR newer than58, and **no remote `phase5/dsp-step-reciprocal` ref**. The previous checkpoint explicitly described its local worktree as still at baseline before implementation. Do not treat that proposed branch or prior agent assignment as an implemented or currently running candidate.
+- All five exact-master push runs are still SUCCESS: Build47662233826, USB47662233833, Owners47662233701, Ares47662233673, APU47662233664. Latest observed completion was Ares on December6 at14:50:19 UTC. Repository-wide checks found no active/queued/waiting run and no run created since December7. A transient inconsistent active-run total returned no actual job and resolved on bounded recheck.
+- Exact-master normal artifact15993091320 was freshly downloaded: ZIP digest `a9fd017d21cfada0449f66de48333c68b5a6bbf3c718bb5a1746287bb79ff2ad` and CRC PASS; normal ROM `2ad3c6ca44779c82137481afacdc56bbea800c8c87725a98be4ac0057e372122` and ELF `2a36c4297597a95568a39cc8515b4fc7eb9085d599c6c1863fc543d024357576` match the qualified PR58 receipt.
+- The saved private batch3 evidence ZIP was recovered and independently verified: CRC PASS, all613 manifested payload files match size/hash, no missing/unlisted payloads;614 files including MANIFEST.json. Its PR58 DKC and repeat receipts retain1323→1287virtualVI, SMW1227→1227, ALttP1000→1000; all23 recorded endpoint checks pass in each. These are recovered historical results, not new executions or native-N64 measurements.
+- The batch3 report, evidence and pinned Ares runtime backup are retained. The current workspace has no recovered prior Sodium64 worktree. No batch4 bundle/raw captures or later implementation were found in the available workspace and saved project-file search; the verified batch3 archive contains no batch4 results. Runtime/SDK, private workloads and source remain separate prerequisites; the runtime backup has not been restored in this audit.
+
+## Retained batch4 knowledge and uncertainty
+
+**Recorded MEASURED, not independently rerun:** the F-Zero discovery below reached terminalguest2400 with an attract-race scene; its1200→2400 window used1651virtualVI. Preserve that checkpoint's settings, progression/guard checks and limits. Raw batch4 capture was not recovered here, so repeatability, full-window gameplay, an independent SNES image reference and physical-N64 FPS remain unestablished.
+
+**HYPOTHESIS / implementation UNKNOWN:** DSP `update_step` reciprocal replacement has the recorded983040-pair scalar arithmetic check, but no recovered implementation, linked proof or representative benefit. Preserve the existing one-candidate admission/value screen and full audio/timing contract; do not promote scalar arithmetic to runtime validation.
+
+**OPEN QUESTION:** All-Stars/Metroid wrapper mirroring counterexamples remain source-level evidence only. They do not establish executed out-of-payload reads, the Welcome-freeze cause or a performance gain. A bounded synthetic mapping oracle must precede a converter repair.
+
+**TODO:** the previously announced All-Stars600 discovery and later Metroid/UMK3 windows have no completed result in the recovered record. The old LONG EXPERIMENT wording is a plan, not proof that a process survived the interruption.
+
+**REJECTED interpretation:** the chat's almost-two-day elapsed-time display establishes neither continuous productive execution nor two days of integrated progress. **UNKNOWN:** work after the last checkpoint that may have existed only in the previous session. Do not invent an exact interruption time or claim that no unpublished work ever occurred.
+
+## Immediate next technical batch
+
+Restore the existing pinned laboratory and batch3 observation helpers from saved sources, recover the required private workload separately, and re-establish exact-master REMOTE/ELF/map identity before measurement. Because batch4 raw evidence was not recovered, first repeat the already defined F-Zero no-input terminalguest2400/full-settings/quiescent-capture baseline; record a fresh result and checkpoint before advancing. Then resume the bounded All-Stars600 discovery and adapt subsequent Metroid/UMK3 routes to observed scenes. Keep the DSP proposal at HYPOTHESIS until implementation, linked semantics and a worthwhile matched-window result earn promotion.
+
+The broader priority remains M3/Gate C: SMW windows/color math, ALttP layer/compositor fidelity, correct cadence and full-rate audio. SMK remains partial DSP-1 with its retained RGB repeatability lab limitation; Super Mario RPG/SA-1 and Yoshi's Island/GSU remain missing-device blockers. No Road/roadmap milestone changed. Continue one controlled hypothesis per PR and preserve important evidence at each technical-batch checkpoint.
+
+---
+
 # 2026-12-06 — RESUME HERE: F-Zero discovery measured; DSP timer hypothesis admitted locally
 
 **master unchanged887eb29549031f755e43b41c64f2cb1a481c7f46 / M3 Gate C.** No new PR or production mutation. Historical PRs untouched.

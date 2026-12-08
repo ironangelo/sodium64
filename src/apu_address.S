@@ -89,8 +89,10 @@ dir_cycles_done:
     EMIT_OP ANDI(A0, A0, 0x100)
     beqz t8, dir_skip
     nop
-    la t0, apu_read8
-    jal emit_jal
+apu_direct_read_call:
+    jal emit_direct_read
+    nop
+    nop // Keep the original four-word callsite and subsequent code anchors.
     nop
 dir_skip:
     li t0, ORI(A0, A0, 0)
@@ -598,3 +600,22 @@ apu_bxy: // (X),(Y)
     li t0, OR(A0, S0, T9)
     j emit_op
     move ra, gp
+
+// The immediate byte remains in v0. Only the nine known direct ports select
+// a new runtime entry; all other addresses keep the generic reader. Both
+// targets still represent exactly one guest bus cycle in the block budget.
+.pushsection keep.text.apu_emit_direct_read, "ax"
+.align 2
+emit_direct_read:
+    sltiu t0, v0, 0xF0
+    bnez t0, emit_direct_generic
+    andi t1, v0, 0xF
+    sll t1, t1, 2
+    lw t0, apu_direct_read_targets(t1)
+    j emit_jal_guest_bus
+    nop
+emit_direct_generic:
+    la t0, apu_read8
+    j emit_jal_guest_bus
+    nop
+.popsection

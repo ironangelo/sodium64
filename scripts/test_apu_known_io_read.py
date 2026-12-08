@@ -136,7 +136,7 @@ def read_state(cpu):
                    for i in range(count)] for name, (width, count) in FIELDS.items()}
 
 
-def execute(loaded, case, *, handler=False, mutation=None):
+def execute(loaded, case, *, handler=False, mutation=None, entry='apu_read8'):
     memory, symbols = loaded
     cpu = ReadCPU(memory, symbols)
     state = initial_state(case)
@@ -164,7 +164,7 @@ def execute(loaded, case, *, handler=False, mutation=None):
         mutation(cpu)
     cpu.memory_writes.clear()
     cpu.active = True
-    cpu.execute(target if handler else symbols['apu_read8'], max_steps=100000)
+    cpu.execute(target if handler else symbols[entry], max_steps=100000)
     cpu.active = False
     expected_value, expected_state = oracle(case, state)
     assert cpu.regs[2] == expected_value, ('value oracle', case, cpu.regs[2], expected_value)

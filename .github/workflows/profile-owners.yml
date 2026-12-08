@@ -33,6 +33,7 @@ jobs:
           python3 scripts/test_rsp_decode_cursor.py build_hw/src/rsp_main.elf build_hw/src/rsp_mode7.elf --json-output hw-decoder-cursor-proof.json
           python3 scripts/test_apu_lookup_reset.py build_hw/sodium64-hw.elf
           python3 scripts/test_apu_known_io_read.py build_hw/sodium64-hw.elf
+          python3 scripts/test_apu_direct_known_io.py build_hw/sodium64-hw.elf
           python3 scripts/test_dsp_gain_owner.py build_hw/sodium64-hw.elf
           python3 scripts/test_dsp_brr_accuracy.py build_hw/sodium64-hw.elf
           python3 scripts/test_dsp_pitch_cache.py build_hw/sodium64-hw.elf

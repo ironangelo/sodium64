@@ -748,3 +748,44 @@ write_apuio3: // a1: value
     sb a1, apu_inputs + 3
     jr ra
     nop
+
+// A direct operand identifies a known page-zero port at compile time, but
+// the SPC P flag still chooses between that port and ordinary page-one RAM.
+// Retain one read/debit and the existing handler for every runtime access.
+.pushsection .text.apu_direct_known_io, "ax"
+.align 2
+.macro APU_DIRECT_KNOWN_IO port, handler
+apu_read_direct_\port:
+    lui t0, %hi(apu_clock)
+    srl t2, a0, 8
+    bnez t2, apu_read_direct_ram
+    lbu t0, %lo(apu_clock)(t0)
+    j \handler
+    sub s3, s3, t0
+.endm
+
+    APU_DIRECT_KNOWN_IO f2, read_dspaddr
+    APU_DIRECT_KNOWN_IO f3, read_dspdata
+    APU_DIRECT_KNOWN_IO f4, read_cpuio0
+    APU_DIRECT_KNOWN_IO f5, read_cpuio1
+    APU_DIRECT_KNOWN_IO f6, read_cpuio2
+    APU_DIRECT_KNOWN_IO f7, read_cpuio3
+    APU_DIRECT_KNOWN_IO fd, read_t0out
+    APU_DIRECT_KNOWN_IO fe, read_t1out
+    APU_DIRECT_KNOWN_IO ff, read_t2out
+
+apu_read_direct_ram:
+    j read_unk
+    sub s3, s3, t0
+.popsection
+
+// Appended after existing data contributions; fallback ports are unchanged.
+.pushsection keep.data.apu_direct_read_targets, "aw"
+.align 2
+.globl apu_direct_read_targets
+apu_direct_read_targets:
+    .word apu_read8, apu_read8, apu_read_direct_f2, apu_read_direct_f3
+    .word apu_read_direct_f4, apu_read_direct_f5, apu_read_direct_f6, apu_read_direct_f7
+    .word apu_read8, apu_read8, apu_read8, apu_read8
+    .word apu_read8, apu_read_direct_fd, apu_read_direct_fe, apu_read_direct_ff
+.popsection

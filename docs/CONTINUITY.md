@@ -1,3 +1,17 @@
+# 2026-12-08 — RESUME HERE: I/O source recovered remotely; normal ELF reproduced; local executor still OFFLINE
+
+**BLOCKED on local execution. Master887eb295 remains integrated truth. No new performance PR merged.**
+
+- Local execution and upload retry still fail with502 before process creation. The UMK3 I/O control/candidate experiments have **not started**.
+- **Recovered source/proofs:** `phase5/apu-direct-known-io-recovery`, HEAD`466281b39e6b49bf0d484726756e7bade7ac6174`, tree`9e3423183982d34956442c892aa887a00e49899a`. Exact observed edits were replayed onto887eb295; independent review found no source/contract discrepancy. This is a new recovery commit, not a claim to recreate localf939d17 identity.
+- **Recovered matched-layout control:** `phase5/apu-direct-known-io-control-recovery`, HEAD`d9998e040aa022fdd433919aeb24e5557ba5e0b0`, tree`f5f482b5eeb59e5d90eb5e3026e9014a1d0cccc8`; original generic callsite restored with appended runtime retained.
+- **VERIFIED fresh CI normal runtime:** Build and Validate run`48115920510`, build job`147653167304` succeeds and prints ELF SHA256`685fc2c166217906269bd9a15839e2a014af5f9beca4231b95c7872b259fd158`, exactly the pre-disconnection candidate. Recovered linked proof passes768selector/372helper/1062generated/14invalidation cases and five fault controls. Profile build and release isolation also succeed; full workflow smoke remains in progress at this checkpoint.
+- **RUNNING remote identity experiment:** verification-only branch`phase5/apu-io-recovery-verification`, HEAD`654ff2188bc1829f52fa23a2b76bedaff0b30bd6`, only adds a CI workflow to recovery466281b. Run`48116774378` rebuilds exact candidate466281b and controld9998e0 REMOTE artifacts, checks their four recorded ELF/ROM hashes and executes the linked proof against the actual control ELF. This workflow contains no commercial inputs or production runtime change. On success record artifacts/hashes; on failure inspect the discrepancy, do not declare recovery exact.
+- Last DKC observation remains1287master /1284layout-control /1283candidate, with only0.077882% isolated dispatch gain. No value gate passed. UMK3 planned window remains1200→2400, master reference1536VI.
+- **Raw capture limitation remains:** latest UMK3/master and I/O-DKC raw files could not be uploaded after disconnect. Their summaries/source identities survive; the earlier305-payload/11-run checkpoint and restored SDK/Ares/input sources remain durable. Source/proof loss risk is now substantially resolved by the verified remote recovery.
+
+---
+
 # 2026-12-08 — RESUME HERE: execution environment OFFLINE; UMK3 I/O test never started
 
 **BLOCKED — execution infrastructure, not user approval. Master remains887eb295 / M3-Gate C. No performance PR merged.**

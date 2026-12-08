@@ -1,3 +1,33 @@
+# 2026-12-08 — RESUME HERE: private lab restored; exact baseline reproduced; batch5 admitted
+
+**Phase: M3 / Gate C ACTIVE. Integrated master remains `887eb29549031f755e43b41c64f2cb1a481c7f46`. PR58 MERGED-CONSUMED; PR57 REJECTED/CLOSED.** Iron explicitly authorized restoring the environment and immediately continuing independent performance PRs. Historical PRs46/42/41/40/32/21 remain untouched.
+
+## VERIFIED environment restoration
+
+- The old transient workspace was not reattached. Saved private artifacts were recovered into a new workspace: ten original ROM archives, normalized inputs, four evidence bundles and the Ares runtime. All original intake identities/checksums and archived payload manifests were checked. No commercial ROM, private payload identity or capture is published here.
+- Restored Ares executable SHA256 `a9b25ad1bb5fa422afb2041a58e906494a0f089d7588dfa7bcf75579d5ce4834`; source pin `17813a3ccda21ab9bd45f09bfc2f91196dbf50ff`, R4300 JIT, RSP interpreter, paraLLEl-RDP/lavapipe.
+- Reinstalled GCC16.2.0 toolchain from verified package SHA256 `fac8e6572493a66468b7d45df41b042f90b1a630ec96aa218bd5fb1f320a0a4d`; SDK source pin `e356bf3f56f7afbf7e5246329562f145965cfdfc`. Offline compiler/runtime backup prepared (106201270 bytes), SHA256 `0ad5f028d583657cd1ae9b933edca7911f08421f209b2a7914d96723397f1227`; persistence receipt to follow.
+- **Rebuilt exact master normal and REMOTE images/ELFs match earlier verified binaries byte-for-byte.** Normal ROM `2ad3c6ca44779c82137481afacdc56bbea800c8c87725a98be4ac0057e372122`; normal ELF `2a36c4297597a95568a39cc8515b4fc7eb9085d599c6c1863fc543d024357576`; REMOTE ROM `71631625a95520bd18e006fdc9a1db37ccb2859a51c04c2f4694955bc95e4e14`; REMOTE ELF `191f890e2aa87ec4745eceafcecac634807d12f57933444893497402ac1a6ef8`. Fresh maps include current SDK paths; use each fresh matching map, not byte-identity claims about archived maps.
+- Byte-identical private supervisor/quiescent adapters restored; offline ELF/settings/hooks inspection passed. Ten REMOTE wrappers regenerated with official converter and current template; private manifest verifies embedded payload bytes. SA-1/GSU wrappers are preparation only, not compatibility claims.
+- Settings remain APU21 / frameskip0 / underclock0 / audio4 / precision8. Each run uses fresh state, one terminal SyncFull capture, and owned-process teardown without detach/resume. Existing per-frame trace supplies earlier VI checkpoints.
+- **LAB LIMITATION:** restored adapter contains a stale descriptive historical master string. Actual invocation source SHA, executable-byte check, ELF/map identities and plan bytes are authority. Archived receipts remain unchanged.
+
+## Experiment queued before execution — batch5 master F-Zero
+
+- Question: does the restored, byte-identical lab reproduce the historical attract workload and its 1200→2400 window (1200 guest frames / 1651 virtual VI)? Raw interrupted-batch4 capture was not recovered, so this is a fresh measured baseline, not reconstruction.
+- Artifact: current master REMOTE ELF/ROM above; fresh private F-Zero wrapper; no-input plan with **only terminal guest2400**. Read trace at guest0/600/1200/1800/2400. Check settings, trace density, ownership receipts, endpoint image/state/audio.
+- Planned label `batch5-master-fzero-2400`, supervisor timeout600s. If reproduced: use fresh run for candidate A/B; if not: separate harness/settings/workload from code before interpreting performance.
+- No native N64 FPS or cross-game performance conclusion follows from host elapsed time or virtual VI alone.
+
+## HYPOTHESIS / bounded implementation admission
+
+- `phase5/dsp-step-reciprocal` begins at exact master887eb295, local isolated worktree. Replace repeated positive DSP rate division with an exact 32-bit reciprocal scheme; preserve update_step code slot, existing code/hot-data addresses, caller GPRs and HI/LO, and hardware HI/LO spacing. No implementation or gain is yet validated.
+- Admission requires linked semantic proof plus negative controls, normal/REMOTE layout checks, fresh matched uncapped window value (approximately2% screen), strict image/audio/state checks and exact-head CI. Reject or defer low-value/noisy work; do not merge diagnostics.
+- Renderer empty-OBJ priority skip remains **HYPOTHESIS** pending occupancy evidence and fixed-IMEM feasibility. Non-power-of-two ROM mirroring is a separate compatibility hypothesis, not an FPS conclusion.
+- Immediate action: execute restored F-Zero baseline, complete bounded DSP proof candidate, compare fresh DKC/SMW/ALttP/F-Zero workloads, checkpoint results before further technical batch.
+
+---
+
 # 2026-12-08 — RESUME HERE: interrupted batch4 reconciled; latest integrated state preserved
 
 **Phase: M3 / Gate C ACTIVE. Integrated master: `887eb29549031f755e43b41c64f2cb1a481c7f46`, tree `b02950e2a0aa716058335c960ee1e6200a9894cb`. PR58 remains MERGED-CONSUMED; PR57 remains REJECTED/CLOSED.** This recovery audit changes operational documentation only. Historical open PRs46/42/41/40/32/21 remain untouched. No new runtime candidate, performance result, milestone or architecture is claimed.

@@ -1,3 +1,16 @@
+# 2026-12-08 — RESUME HERE: DKC baseline reproduced; two isolated performance candidates
+
+**Master887eb295 / M3-Gate C unchanged. No new runtime PR integrated.**
+
+- **MEASURED:** fresh DKC120→1320 = **1287 virtual VI**, reproducing the integrated PR58 result; all1321 frame records, full-rate settings and intact guards. F-Zero reproduction below also passed.
+- **IN PROGRESS:** fresh SMW3016→4216 control is running with a separate, read-only terminal renderer observation companion. The original capture/harness is preserved; new companion reads existing OBJECT_CACHE/context only after terminal SyncFull, checks unchanged stopped CPU/control/MMIO and stable memory. This run's candidate comparison must use the same companion/supervisor identities. Endpoint occupancy is not interval frequency.
+- **CANDIDATE / not yet measured:** DSP reciprocal source builds normal/REMOTE; scalar domain and preliminary linked ABI/boundary/negative controls pass, exhaustive linked proof in progress. No speed claim until fresh A/B.
+- **HYPOTHESIS / bounded implementation admitted:** separate `phase5/empty-obj-priorities` from887eb295. Record exact list occupancy at OAM-cache rebuild and skip a known-empty priority before its unnecessary state/list DMA. Preserve four-priority semantics, windows, overlay common code, fixed slots/4096B IMEM and invalidation. Only necessary20B slot recovery is in scope. Source proof and representative no-regression/value gates are required; no occupancy/performance gain claimed yet.
+- Fresh master normal/REMOTE ELF/map/ROM copied as immutable local baseline identities before future branch integration. SDK/emulator/input recovery receipts retained.
+- Next: finish fresh control runs, qualify reciprocal linked proof, run matched candidate DKC/F-Zero/SMW/ALttP; use renderer occupancy to assess second candidate. Independent exact-head CI and separate PRs only after correctness/value admission.
+
+---
+
 # 2026-12-08 — RESUME HERE: F-Zero baseline reproduced exactly; fresh A/B controls starting
 
 **M3 / Gate C ACTIVE. Master `887eb29549031f755e43b41c64f2cb1a481c7f46` unchanged. No new candidate merged.**

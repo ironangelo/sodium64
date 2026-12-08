@@ -40,6 +40,7 @@
 .globl emit_op
 .globl emit_j
 .globl emit_jal
+.globl emit_jal_guest_bus
 
 .data
 

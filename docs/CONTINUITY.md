@@ -1,3 +1,17 @@
+# 2026-12-08 — RESUME HERE: reciprocal DKC value absent; F-Zero discriminating test next
+
+**M3 / Gate C. Master887eb295 unchanged. No new PR or integration yet.**
+
+- **MEASURED controls:** fresh SMW3016→4216 =1227 virtual VI and ALttP1861→2861 =1000, reproducing prior baselines. Both terminal observer runs pass unchanged registers/control/MMIO and stable memory. SMW endpoint empty OBJ priorities0/1/3 (priority2 has9records); ALttP endpoint allfour empty. These are endpoint occupancy observations, not interval-frequency distributions.
+- **IMPLEMENTED / bounded correctness VALIDATED:** reciprocal candidate `3927c2885110b104ad8d1e0378d25bcc6fb63a73`, tree`085f8e6f3763ba368d422b74fc3eef0fd51ffb15`. REMOTE ELF`5e47f3743a660edad614e2e1f325bdad00f25d8511a9b93b9edf124fb78aa566`. All983040 linked timer/rate cases,2097152 scalar cases,11132 caller comparisons and8 isolated fault controls pass; normal/PROFILE/REMOTE and existing DSP regressions pass. Runtime code remains frozen.
+- **REJECTED explanation:** Ares treating MUL and DIV as uniform-cost is not the reason for absent gain. Exact upstream17813a3 `ares/n64/cpu/recompiler-ipu.cpp` explicitly adds4 PCycles for MULTU and36 for DIV, plus base1 from`recompiler.cpp`; modeled elapsed CPU clock propagates to VI/AI/RSP/RDP in`cpu.cpp`. Therefore matched virtual-VI A/B can see this arithmetic latency reduction. Block-boundary EPC localization remains limited; native hardware performance still unmeasured.
+- **MEASURED:** reciprocal fresh DKC120→1320 **1287→1287 VI (0%)**, strict endpoint-equivalence PASS: payload/plan/harness/core, pixels, bounded PCM/DSP, full-rate settings, non-timing state, complete trace and presentation FIFO. Correct arithmetic does not by itself establish representative value.
+- **NEXT EXPERIMENT (before execution):** same frozen reciprocal artifact and original terminal-only F-Zero2400 plan/harness against fresh1651VI baseline. If a meaningful uncapped gain appears, repeat and complete remaining controls; if absent, defer/reject this micro-optimization and preserve the proof/result without merging it merely for elegance.
+- Empty-OBJ independent candidate is under implementation with actual endpoint occupancy now observed. Additional read-only DSP/APU search targets frequent per-sample work if reciprocal scheduling proves low value.
+- No native FPS, full-speed compatibility or commercial reference-fidelity claim.
+
+---
+
 # 2026-12-08 — RESUME HERE: DKC baseline reproduced; two isolated performance candidates
 
 **Master887eb295 / M3-Gate C unchanged. No new runtime PR integrated.**

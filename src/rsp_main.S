@@ -556,11 +556,13 @@ get_offsets:
     and t0, t0, a3
     sltu t5, zero, t0
 
-    // Set the initial tile Y-coordinate and character number
-    andi t0, s5, 0x7
-    andi t1, k0, 0x7
+    // Start on the tile row containing the first scissored line. Applying
+    // the mask before adding the two offsets draws a fully clipped row
+    // whenever their low bits carry. k0 already includes deferred lines.
+    add t0, s5, k0
+    andi t0, t0, 0x7
     sub s1, k0, t0
-    sub s1, s1, t1
+    nop // Keep the renderer overlay and shared suffix at fixed addresses.
     li v1, 0xFFFF
 
 draw_row:

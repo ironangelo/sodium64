@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Check Mode 1 layer deferral in the linked CPU and both RSP banks.
+
+The RSP test intercepts the DP command at the send boundary. It checks
+geometry and layer control, without modelling the rasterizer or timing.
+"""
+import argparse
+from pathlib import Path
+
+from linked_cpu_regression import CPU, load_elf
+
+
+def vcount(elf):
+    """The final IRQ flag store now occupies the jump's delay slot."""
+    memory, symbols = load_elf(elf)
+    cpu = CPU(memory)
+    for mask in (0, 0x10, 0x20, 0x30):
+        for disabled in (0, 4):
+            calls = []
+            cpu.pattern()
+            cpu.write(symbols['nmitimen'], mask, 1)
+            cpu.write(symbols['timeup'], 0, 1)
+            cpu.regs[20] = 0x200 | disabled
+            cpu.memory_writes.clear()
+            cpu.hooks[symbols['trigger_nmi']] = lambda c: calls.append(c.regs[5])
+            cpu.execute(symbols['vcount_irq'], stop=symbols['run_line'], max_steps=32)
+            active = mask != 0 and disabled == 0
+            assert calls == ([4] if active else [])
+            assert cpu.read(symbols['timeup'], 1) == (128 if active else 0)
+            assert len(cpu.memory_writes) == int(active)
+
+
+def producer(elf):
+    memory, symbols = load_elf(elf)
+    cpu = CPU(memory)
+    cases = 0
+
+    def run(accept, *, section=3, flip=40, flags=0, pending=0, events=(0,),
+            overflow=0, height=1, end=23, mode=8, math=0, current=0, windows=0, live=8):
+        nonlocal cases
+        base = cpu.read(symbols['sect_queues'] + slot)
+        stream = cpu.read(symbols['hcomp_cgram_event_queues'] + slot)
+        record = base + section * 64
+        cpu.write(symbols['queue_id'], slot, 1)
+        cpu.write(symbols['bg_mode'], live, 1)
+        cpu.write(symbols['section_ptr'], record + 64)
+        for offset in range(-64, 64, 8):
+            cpu.write(record + offset, 0, 8)
+        if section >= 2:
+            cpu.write(record - 65, 20 - height, 1)
+        cpu.write(record - 1, 20, 1)
+        cpu.write(record - 2, flags, 1)
+        for pointer in (record - 64, record):
+            cpu.write(pointer + 61, mode, 1)
+            cpu.write(pointer + 56, math, 1)
+            cpu.write(pointer + 59, windows >> 8, 1)
+            cpu.write(pointer + 60, windows & 255, 1)
+        cpu.write(record + 62, current, 1)
+        cpu.write(record + flip, cpu.read(record + flip, 1) ^ 1, 1)
+        words = [0x12348000, 0x44558000]
+        words.extend(0x23450000 | offset for offset in events)
+        words += [0x77ff8000] + [0xaffe0038] * pending
+        for index, word in enumerate(words):
+            cpu.write(stream + index * 4, word)
+        cpu.write(symbols['hcomp_cgram_event_ptr'], stream + 4 * len(words))
+        cpu.write(symbols['hcomp_cgram_event_overflow'], overflow, 1)
+        cpu.pattern()
+        saved = cpu.regs.copy()
+        cpu.regs[4] = end + 1
+        cpu.memory_writes.clear()
+        cpu.execute(symbols['make_section'], stop=symbols['section_init'], max_steps=1000)
+        actual = cpu.read(record - 2, 1), cpu.read(record + 62, 1)
+        expected = (flags | 32, flags + 1) if accept else (flags, current)
+        assert actual == expected, (slot, actual, expected, flip, events, flags)
+        assert all(cpu.regs[i] == saved[i] for i in (*range(12, 32), 2, 3, 5, 6, 7))
+        assert cpu.read(record + 63, 1) == end
+        assert len(cpu.memory_writes) == (3 if accept else 1)
+        cases += 1
+
+    for slot in (0, 4):
+        for index in range(62):
+            run(index in (40, 41), flip=index)
+        for flags in range(256):
+            run(flags < 31, flags=flags)
+        for address in range(0, 2048, 8):
+            run(address == 0, events=(address,))
+        for events in ((), (0, 0), (8, 0), (0, 8)):
+            run(False, events=events)
+        for pending in (0, 1, 2, 5, 47):
+            run(True, pending=pending)
+        for section in (1, 2, 3, 8, 200):
+            run(section >= 2, section=section)
+        for flags in (64, 128, 192):
+            run(False, current=flags)
+        for mode in range(256):
+            run(mode == 8, mode=mode)
+            run(mode == 8, live=mode)
+        for windows in (1, 256, 65535):
+            run(False, windows=windows)
+        run(False, overflow=1)
+        run(False, math=32)
+        run(False, height=0)
+        run(False, height=2)
+        run(False, end=20)
+    return cases
+
+
+def renderer(elf):
+    memory, symbols = load_elf(elf)
+    # Map the scalar DMEM operands into the simulator's low address page.
+    for offset in range(4096):
+        memory[offset] = memory.get(offset | 0x4000000, 0)
+    cpu = CPU(memory)
+    dp = symbols['rdp_fill'] & 4095
+    cases = 0
+    for start in (0, 1, 2, 7, 8, 30, 31, 32, 109, 221):
+        for border in (8, 16):
+            for flags in (0, 32, 64, 128, 192):
+                limit = min(start, 31) if flags in (0, 32) else 0
+                for deferred in range(limit + 1):
+                    cpu.pattern()
+                    cpu.regs[26:28] = [start, start + 1]
+                    cpu.regs[29] = 0
+                    cpu.write(0xbbe, flags | deferred, 1)
+                    cpu.write(0xbbd, 8, 1)
+                    cpu.write(0xbc8, border)
+                    cpu.write(0xba6, 0, 2)
+                    cpu.write(0xba8, 0x932e, 2)
+                    cpu.write(0xbb8, 0xc2, 1)
+                    seen = []
+
+                    def observe(c):
+                        assert c.regs[4:6] == [dp, dp + 56]
+                        seen.append(tuple(c.read(dp + i, 2) & 0xfff for i in (10, 14, 38, 34)))
+                        assert c.read(dp + 20) == (255 if flags & 128 else 0x9060b8ff)
+                        c.regs[8] = 0
+
+                    cpu.hooks[symbols['rdp_send']] = observe
+                    target = 'next_section' if flags & 0xa0 else 'next_layer'
+                    cpu.execute(symbols['oam_skip'], stop=symbols[target], max_steps=200)
+                    top = 4 * (border + start)
+                    assert seen == [(top - 4 * deferred, top + 4, top, top + 4)]
+                    assert cpu.regs[26:28] == [start - deferred, start + 1]
+                    cases += 1
+    return cases
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('elf', type=Path)
+    args = parser.parse_args()
+    vcount(args.elf)
+    print('producer_cases', producer(args.elf))
+    for bank in ('rsp_main', 'rsp_mode7'):
+        print(bank, renderer(args.elf.parent / 'src' / (bank + '.elf')))

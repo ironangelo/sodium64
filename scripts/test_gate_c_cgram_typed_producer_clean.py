@@ -162,8 +162,9 @@ def prove_source() -> None:
         "andi t3, t3, 0x7FFF",
         "sh t3, 0(t1)",
         "ori t6, t6, 0x1",
-        "sw t6, 0(t5)",
-        "sw t6, 4(t5)",
+        "dsll t7, t6, 16",
+        "dsll32 t7, t6, 0",
+        "sd t6, 0(t5)",
         "addi t5, t5, 8",
     ):
         if anchor not in begin:

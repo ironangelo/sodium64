@@ -16,6 +16,8 @@ on:
       - scripts/test_gate_c_cgram_rsp_consumer_impl_clean.py
       - scripts/check_rsp_branch_delay_slots.py
       - scripts/test_rsp_decode_cursor.py
+      - scripts/test_cgram_base_snapshot.py
+      - scripts/test_mode1_layer_rows.py
       - .github/workflows/gate-c-cgram-rsp-consumer-clean.yml
   pull_request:
     branches:
@@ -32,6 +34,8 @@ on:
       - scripts/test_gate_c_cgram_rsp_consumer_impl_clean.py
       - scripts/check_rsp_branch_delay_slots.py
       - scripts/test_rsp_decode_cursor.py
+      - scripts/test_cgram_base_snapshot.py
+      - scripts/test_mode1_layer_rows.py
       - .github/workflows/gate-c-cgram-rsp-consumer-clean.yml
   workflow_dispatch:
 
@@ -74,6 +78,12 @@ jobs:
 
       - name: Prove linked CGRAM write and epoch semantics
         run: python3 scripts/test_cgram_identical_write.py build/sodium64.elf
+
+      - name: Check every CGRAM input against both linked snapshot buffers
+        run: python3 scripts/test_cgram_base_snapshot.py build/sodium64.elf
+
+      - name: Check Mode 1 row grouping and layer bounds in both linked banks
+        run: python3 scripts/test_mode1_layer_rows.py build/sodium64.elf
 
       - name: Prove binary layout and delay slots
         run: |

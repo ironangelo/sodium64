@@ -189,8 +189,7 @@ vram_loop:
     addi t1, t1, -0x400
     mtc0 zero, COP0_SEMAPHORE
 
-    // Load the VRAM dirty table for the current frame
-    li a0, TILE_TABLE
+    // The VRAM copy above leaves a0 at TILE_TABLE.
     jal dma_read
     lw a1, DIRTY_PTR(sp)
 
@@ -359,8 +358,15 @@ oam_skip:
     lw t0, FB_OFFSET(sp)
     add t1, t0, k0
     sll t1, t1, 2
-    sh t1, RDP_FILL + 10
     sh t1, RDP_FILL + 38
+    // Fill only this section. The layer scissor and tile traversal include
+    // the preceding deferred rows, whose backdrops were filled in order.
+    lb t4, STAT_FLAGS
+    andi t3, t4, 31
+    sub k0, k0, t3
+    sll t3, t3, 2
+    sub t1, t1, t3
+    sh t1, RDP_FILL + 10
     add t2, t0, k1
     sll t2, t2, 2
     sh t2, RDP_FILL + 14
@@ -377,26 +383,10 @@ oam_skip:
     li t9, 0 // Segment ordinal; zero means first segment
 
     // Clear the backdrop if force blank is enabled
-    lbu t4, STAT_FLAGS
-    andi t4, t4, 0x80
-    beqz t4, not_blank
+    bgez t4, not_blank
     lhu s0, SUB_COLOR
     b fill_backdrop
     li s0, 0
-
-not_blank:
-    // Check if the sub screen color should be applied to backdrop pixels
-    lbu t0, CGADSUB
-    beqz s0, fill_main
-    andi t0, t0, 0x20 // Backdrop math
-    sll t0, t0, 26 // Move CGADSUB backdrop bit 5 into the sign bit
-
-    // Call only when backdrop math is enabled; use a non-control delay slot.
-    // The helper sets s0/s1 and alternating segment ends on the taken path.
-    bltzal t0, calc_color_window_segments
-    lhu s0, MAIN_COLOR // Non-taken path uses Main; helper overwrites this
-    b fill_backdrop
-    nop
 
 fill_main:
     // No backdrop math: use Main across the whole section.
@@ -417,6 +407,14 @@ use_window:
     jal dma_read
     li a2, 0x7
     b hcomp_cgram_pair_ready
+
+not_blank:
+    // Only bit 5 of CGADSUB reaches the sign bit.
+    lbu t0, CGADSUB
+    beqz s0, fill_main
+    sll t0, t0, 26 // Move CGADSUB backdrop bit 5 into the sign bit
+    bltzal t0, calc_color_window_segments
+    lhu s0, MAIN_COLOR
 
 fill_backdrop:
     // Update the RDP fill bounds for a window segment
@@ -461,6 +459,7 @@ fill_backdrop:
 
     // Skip layers for force blank, or set the initial lookup offset
     lbu s3, BG_MODE
+    andi t4, t4, 0xA0 // forced blank or deferred layers
     bnez t4, next_section
     andi s3, s3, 0xF
     sll s3, s3, 4

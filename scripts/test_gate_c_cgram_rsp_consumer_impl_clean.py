@@ -77,8 +77,9 @@ def prove_inherited_typed_producer() -> None:
         "lw t5, hcomp_raw_pal_queues(t0)",
         "sh zero, hcomp_cgram_event_count",
         "sb zero, hcomp_cgram_event_overflow",
-        "sw t6, 0(t5)",
-        "sw t6, 4(t5)",
+        "dsll t7, t6, 16",
+        "dsll32 t7, t6, 0",
+        "sd t6, 0(t5)",
     ):
         if required not in begin:
             raise AssertionError(f"inherited typed producer base/raw init drift: {required!r}")
@@ -158,7 +159,12 @@ def prove_rsp_source(path: Path) -> None:
     if "lbu k1, SPLIT_LINE" in hook:
         raise AssertionError(f"{name}: split-line load was not moved to consumer return")
 
-    prefix = extract(src, "hcomp_cgram_consume:", "fill_backdrop:")
+    prefix = extract(src, "hcomp_cgram_consume:", "not_blank:")
+    # The marker branch now borrows a read-only load as its delay slot.
+    if "b hcomp_cgram_pair_ready\n\nnot_blank:" not in src or not re.search(
+        r"not_blank:\s*(?://[^\n]*\n\s*)?lbu t0, CGADSUB\s*\n", src
+    ):
+        raise AssertionError(f"{name}: unsafe delay slot after CGRAM consumer")
     if instruction_count(prefix) != 8:
         raise AssertionError(f"{name}: consumer prefix is not exactly 8 instructions")
     for anchor in (

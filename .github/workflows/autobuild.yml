@@ -48,6 +48,9 @@ jobs:
           test "$checked" -gt 0
           echo "Linked CPU regression suites executed: $checked"
 
+      - name: Check WRAM to VRAM DMA against the scalar transfer loop
+        run: python3 scripts/test_vram_dma.py build/sodium64.elf
+
       - name: Execute KOFF release contract
         run: python3 scripts/test_dsp_koff_release.py build/sodium64.elf --json-output koff-release-normal.json
 

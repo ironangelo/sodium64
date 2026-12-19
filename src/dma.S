@@ -48,7 +48,13 @@
 .globl write_ntrlx
 .globl write_unusedx
 
+// The remote bench keeps zero-initialized channel state after the aligned
+// RAM pages, before the first CGRAM queue. The loader clears this BSS too.
+#ifdef SODIUM64_REMOTE
+.section .bss.dma, "aw", @nobits
+#else
 .data
+#endif
 
 .align 4
 dma_stack: .hword 0
@@ -65,6 +71,7 @@ bbadx: .byte 0:8
 ntrlx: .byte 0:8
 unusedx: .byte 0:8
 
+.data
 .align 4
 transfer_modes: // I/O address offsets, repeated every 4 bytes
     .byte 0, 0, 0, 0
@@ -298,9 +305,9 @@ dma_next:
     la sp, transfer_modes
     add sp, sp, t1
 
-    // Check the channel's transfer direction
-    andi t0, t0, 0x80
-    bnez t0, io_cpu
+    // Select direction and transfer form once per channel.
+    b dma_route
+    andi t0, t0, 0x9F
 
 cpu_io:
     // Read a value from the CPU address and adjust
@@ -380,6 +387,78 @@ dma_end:
     sb zero, io_disable
     jr gp
     nop
+
+// Restrict batching to normal WRAM reads and complete four-byte transfer
+// cycles. Any other channel keeps the per-byte dispatch and side effects.
+.pushsection keep.text.dma_vram, "ax", @progbits
+.align 4
+dma_route:
+    andi t1, t0, 0x80
+    bnez t1, io_cpu
+    addiu t0, t0, -1
+    bnez t0, cpu_io
+    nop
+dma_vram:
+    lbu t0, bbadx(t9)
+    bne t0, 0x18, cpu_io
+    sll t0, t9, 2
+    lw a0, a1tbx(t0)
+    lhu t2, dastbx + 2(t0)
+    srl t0, a0, 17
+    bne t0, 0x3F, cpu_io // banks 7E and 7F only
+    andi t0, a0, 1
+    bnez t0, cpu_io // both bytes must share a TLB page
+    andi t0, t2, 3
+    bnez t0, cpu_io
+    sltiu t0, t2, 16 // includes zero (65536 bytes)
+    bnez t0, cpu_io
+    andi t0, a0, 0xFFFF
+    addu t0, t0, t2
+    addiu t0, t0, -1
+    srl t0, t0, 16
+    bnez t0, cpu_io // would read across a source bank boundary
+    nop
+    lw t0, vram_trans
+    bnez t0, cpu_io
+    nop
+    lbu t0, vram_incl
+    bnez t0, cpu_io
+    nop
+    lbu t0, vram_inch
+    bne t0, 1, cpu_io
+    lui t1, 0xA404
+
+    // No new RSP copy can be launched during a synchronous DMA channel.
+dma_vram_wait:
+    lw t0, 0x001C(t1)
+    bnez t0, dma_vram_wait
+    nop
+    sw zero, 0x001C(t1)
+    lhu t1, vmadd
+dma_vram_pair:
+    lbu a1, (a0)
+    lbu v0, 1(a0)
+    sll t3, t1, 1
+    sll t0, v0, 8
+    or t0, t0, a1
+    sh t0, vram(t3)
+    srl t3, t3, 6
+    li t0, 0x1F
+    sb t0, vram_table(t3)
+    addiu t1, t1, 1
+    andi t1, t1, 0x7FFF
+    addiu a0, a0, 2
+    addiu t2, t2, -2
+    bnez t2, dma_vram_pair
+    addi s5, s5, -RAM_CYCLE * 2
+
+    sh t1, vmadd
+    sll t0, t9, 2
+    sh a0, a1tbx + 2(t0)
+    sh zero, dastbx + 2(t0)
+    b dma_end
+    li a0, 0x19
+.popsection
 
 .align 5
 write_hdmaen: // a1: value

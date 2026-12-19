@@ -1849,9 +1849,10 @@ write_vtimeh: // a1: value
 .pushsection .text.layer_guard, "ax", @progbits
 .align 4
 layer_guard:
-    // Preserve every section, palette event and backdrop fill. Defer layers
-    // only across adjacent nonempty Mode 1 sections separated by a single
-    // backdrop write. The previous section must cover exactly one row.
+    // Both RSP overlays bind one frame TLUT before next_section. CGRAM
+    // writes still replay into the separate raw shadow at every section,
+    // including deferred ones. Keep every backdrop fill in order. If layers
+    // start sampling per-section palettes, split runs at those changes.
     addiu t1, t1, -SECTION_SIZE
     lbu t0, queue_id
     lw t2, sect_queues(t0)
@@ -1874,30 +1875,19 @@ layer_guard:
     sltu t3, t2, a0
     beqz t3, section_init
     lbu t3, -1 - SECTION_SIZE(t1)
-    addiu t3, t3, 1
-    bne t2, t3, section_init
+    // Encode a distance in scanlines, not a count of sections. Reject
+    // empty or reversed bounds and never carry into the control bits.
+    subu t0, t2, t3
+    addiu t3, t0, -1
+    sltiu t3, t3, 31
+    beqz t3, section_init
     lbu t2, -2(t1)
-    sltiu t2, t2, 31 // reject flags, cap the deferred span
+    addu t0, t0, t2
+    sltiu t2, t0, 32 // rejects previous control flags as well
     beqz t2, section_init
     nop
     lbu t2, hcomp_cgram_event_overflow
     bnez t2, section_init
-    nop
-    lw t2, hcomp_cgram_event_ptr
-    lw t0, hcomp_cgram_event_queues(t0)
-    addiu t0, t0, 12
-    // Locate the current marker before any not-yet-sectioned writes.
-layer_marker:
-    sltu t3, t2, t0
-    bnez t3, section_init
-    addiu t2, t2, -4
-    lh t3, 2(t2)
-    bgez t3, layer_marker
-    nop
-    lhu t3, -2(t2)
-    bnez t3, section_init
-    lh t3, -6(t2)
-    bgez t3, section_init
     nop
 
     // Exact comparison of all 62 state bytes except MAIN_COLOR at 40..41.
@@ -1920,8 +1910,7 @@ layer_marker:
     lbu t2, -2(t1)
     ori t3, t2, 0x20
     sb t3, -2(t1)
-    addiu t2, t2, 1
-    sb t2, 62(t1)
+    sb t0, 62(t1)
     b section_init
     nop
 .popsection

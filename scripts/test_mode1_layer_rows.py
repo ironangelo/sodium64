@@ -36,7 +36,8 @@ def producer(elf):
     cases = 0
 
     def run(accept, *, section=3, flip=40, flags=0, pending=0, events=(0,),
-            overflow=0, height=1, end=23, mode=8, math=0, current=0, windows=0, live=8):
+            overflow=0, height=1, end=23, mode=8, math=0, current=0, windows=0, live=8,
+            start=20):
         nonlocal cases
         base = cpu.read(symbols['sect_queues'] + slot)
         stream = cpu.read(symbols['hcomp_cgram_event_queues'] + slot)
@@ -47,8 +48,8 @@ def producer(elf):
         for offset in range(-64, 64, 8):
             cpu.write(record + offset, 0, 8)
         if section >= 2:
-            cpu.write(record - 65, 20 - height, 1)
-        cpu.write(record - 1, 20, 1)
+            cpu.write(record - 65, start - height, 1)
+        cpu.write(record - 1, start, 1)
         cpu.write(record - 2, flags, 1)
         for pointer in (record - 64, record):
             cpu.write(pointer + 61, mode, 1)
@@ -70,7 +71,7 @@ def producer(elf):
         cpu.memory_writes.clear()
         cpu.execute(symbols['make_section'], stop=symbols['section_init'], max_steps=1000)
         actual = cpu.read(record - 2, 1), cpu.read(record + 62, 1)
-        expected = (flags | 32, flags + 1) if accept else (flags, current)
+        expected = (flags | 32, flags + height) if accept else (flags, current)
         assert actual == expected, (slot, actual, expected, flip, events, flags)
         assert all(cpu.regs[i] == saved[i] for i in (*range(12, 32), 2, 3, 5, 6, 7))
         assert cpu.read(record + 63, 1) == end
@@ -82,10 +83,17 @@ def producer(elf):
             run(index in (40, 41), flip=index)
         for flags in range(256):
             run(flags < 31, flags=flags)
+        # Every typed event remains in the replay stream. Only the two
+        # flag bytes and end line may be written, regardless of palette.
         for address in range(0, 2048, 8):
-            run(address == 0, events=(address,))
-        for events in ((), (0, 0), (8, 0), (0, 8)):
-            run(False, events=events)
+            run(True, events=(address,))
+        for events in ((), (0, 0), (8, 0), (0, 8), (2040, 8, 728, 0, 8)):
+            run(True, events=events)
+            run(False, events=events, flip=14)
+        for height in (-1, 0, 1, 2, 7, 8, 30, 31, 32, 33, 64, 110):
+            for flags in range(33):
+                run(height > 0 and flags + height <= 31, start=110, end=224,
+                    height=height, flags=flags, events=(8, 0))
         for pending in (0, 1, 2, 5, 47):
             run(True, pending=pending)
         for section in (1, 2, 3, 8, 200):
@@ -100,9 +108,71 @@ def producer(elf):
         run(False, overflow=1)
         run(False, math=32)
         run(False, height=0)
-        run(False, height=2)
+        run(True, height=2)
+        run(False, end=19)
         run(False, end=20)
     return cases
+
+
+def palette_replay(elf):
+    """Run two sections, including one deferral, from frame setup to layers."""
+    memory, symbols = load_elf(elf)
+    for offset in range(4096):
+        memory[offset] = memory.get(offset | 0x4000000, 0)
+    frame = symbols['rdp_frame'] & 4095
+    fill = symbols['rdp_fill'] & 4095
+    for slot in (0, 4):
+        cpu = CPU(memory.copy())
+        cpu.regs[29] = slot
+        palette = cpu.read((symbols['palette_ptr'] & 4095) + slot)
+        queue = cpu.read((symbols['section_ptr'] & 4095) + slot)
+        shadow, tape = 0x120000, 0x130000
+        cpu.write(0xe98 + slot, shadow)
+        cpu.write(0xea0, tape)
+        cpu.write(0xbd0 + slot, 224)
+        cpu.write(0xbc8 + slot, 8)
+        for i, (color, flags, end) in enumerate(((0xf800, 32, 3), (0x07c0, 3, 8))):
+            section = queue + i * 64
+            cpu.write(section + 40, color, 2)
+            cpu.write(section + 61, 8, 1)
+            cpu.write(section + 62, flags, 1)
+            cpu.write(section + 63, end, 1)
+        words = (0x11110008, 0x22220000, 0x00018000, 0x33330008, 0x444407f8, 0x00018000)
+        for i, word in enumerate(words):
+            cpu.write(tape + 4 * i, word)
+        seen = []
+
+        def dma_read(c):
+            dst, src, count = c.regs[4:7]
+            c.write(dst, c.read(src, count + 1), count + 1)
+
+        def dma_write(c):
+            src, dst, count = c.regs[4:7]
+            assert count == 7 and shadow <= dst < shadow + 2048
+            seen.append(('shadow', dst - shadow, c.read(src, 8)))
+
+        def send(c):
+            start, end = c.regs[4:6]
+            if start == frame:
+                assert end == fill
+                seen.append(('palette', c.read(start + 12)))
+            else:
+                assert start == fill and end == fill + 56
+                seen.append(('fill', c.read(start + 20)))
+
+        cpu.hooks[symbols['dma_read']] = dma_read
+        cpu.hooks[symbols['dma_write']] = dma_write
+        cpu.hooks[symbols['rdp_send']] = send
+        # Start at the framebuffer load immediately before the frame command.
+        cpu.execute(symbols['next_section'] - 9 * 4, stop=symbols['next_layer'], max_steps=500)
+        assert seen == [
+            ('palette', palette), ('shadow', 8, 0x1111111111111111),
+            ('shadow', 0, 0x2222222222222222), ('fill', 0xf80000ff),
+            ('shadow', 8, 0x3333333333333333), ('shadow', 2040, 0x4444444444444444),
+            ('fill', 0x00f800ff),
+        ], seen
+        assert cpu.read(0xea0) == tape + 4 * len(words)
+        assert cpu.regs[26:28] == [0, 8]
 
 
 def renderer(elf):
@@ -152,4 +222,5 @@ if __name__ == '__main__':
     vcount(args.elf)
     print('producer_cases', producer(args.elf))
     for bank in ('rsp_main', 'rsp_mode7'):
+        palette_replay(args.elf.parent / 'src' / (bank + '.elf'))
         print(bank, renderer(args.elf.parent / 'src' / (bank + '.elf')))

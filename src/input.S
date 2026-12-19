@@ -129,20 +129,25 @@ joyx_conn:
     sh v0, joyxlh(a0)
 
 flush_next:
-    // Move to the next controller or return if finished
-    beqz a0, flush_end
+    // The delay slot decrements the offset even on the final iteration.
+    bnez a0, flush_loop
     addi a0, a0, -2
-    b flush_loop
-    nop
-flush_end:
 #ifdef SODIUM64_REMOTE
     lw t0, remote_button_frames
-    beqz t0, remote_flush_physical
+    beqz t0, 1f
     nop
     lw t0, remote_buttons
     sh t0, joyxlh
-remote_flush_physical:
+1:
 #endif
+    // Auto-read completes at V-blank in this model. Both serial ports
+    // have shifted 16 bits until the next manual strobe.
+    lbu t0, nmitimen
+    andi t0, t0, 1
+    beqz t0, 2f
+    li t0, 0x1010
+    sh t0, joy_shifts
+2:
     jr ra
     nop
 

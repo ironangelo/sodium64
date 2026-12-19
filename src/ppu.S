@@ -86,6 +86,7 @@
 .globl write_cgadsub
 .globl write_coldata
 .globl write_setini
+.globl nmitimen
 .globl write_nmitimen
 .globl write_vtimel
 .globl write_vtimeh

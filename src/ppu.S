@@ -59,6 +59,7 @@
 .globl write_vmaddh
 .globl write_vmdatal
 .globl write_vmdatah
+.globl vram, vram_table, vmadd, vram_trans, vram_inch, vram_incl
 .globl write_m7sel
 .globl write_m7a
 .globl write_m7b

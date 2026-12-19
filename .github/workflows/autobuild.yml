@@ -60,6 +60,9 @@ jobs:
       - name: Check RSP branch delay slots
         run: python3 scripts/check_rsp_branch_delay_slots.py build/src/rsp_main.elf build/src/rsp_mode7.elf
 
+      - name: Check linked window spans against the pixel reference
+        run: python3 scripts/test_window_linked.py build/src/rsp_main.elf build/src/rsp_mode7.elf
+
       - name: Check production build isolation
         run: |
           python3 scripts/check_release_package.py \

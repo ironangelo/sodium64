@@ -1387,6 +1387,24 @@ calc_window_spans: // a0: selector, a1: logic, a2: 0=!selected / 1=selected
     // out-of-band count in WIN_COUNT. Truth can only change at W1/W2 edges,
     // so scan those at most four transition coordinates rather than pixels.
     // Preserve s*, v0/v1, a3, t5, t9, gp, k0/k1 and ra for renderer callers.
+    // W1 only, either inverted and complemented or selected directly.
+    // Return the original inclusive bounds. A reversed W1 has no spans.
+    xor t1, a0, a2
+    xori t1, t1, 3
+    bnez t1, window_general
+    nop
+    lbu t2, WHX + 0
+    lbu t3, WHX + 1
+    sltu t4, t3, t2
+    bnez t4, window_spans_done
+    li t7, 0
+    sb t2, WIN_BOUNDS
+    sb t3, WIN_BOUNDS + 1
+    li t7, 1
+    jr ra
+    sb t7, WIN_COUNT
+
+window_general:
     li t0, 0 // Current segment start
     li t6, WIN_BOUNDS // Next output byte
     li t7, 0 // Span count
@@ -1421,41 +1439,20 @@ window_one_done:
     xor t3, t3, t1
 window_two_done:
 
-    // Match ares single-window semantics; combine only when both are enabled.
+    // Disabled windows produce zero. OR is the single-window result
+    // for either selector and the default when neither is enabled.
     andi t1, a0, 0xA
-    beqz t1, window_selected_done
-    move t4, zero
-    li t8, 0x2
-    beq t1, t8, window_selected_one
-    li t8, 0x8
-    beq t1, t8, window_selected_two
-    nop
-
-    beqz a1, window_selected_or
-    li t8, 1
-    beq a1, t8, window_selected_and
-    li t8, 2
-    beq a1, t8, window_selected_xor
-    xor t4, t2, t3
-    // XNOR
-    xori t4, t4, 1
-    b window_selected_done
-    nop
-
-window_selected_xor:
-    b window_selected_done
-    nop
-window_selected_and:
-    b window_selected_done
-    and t4, t2, t3
-window_selected_or:
-    b window_selected_done
+    xori t1, t1, 0xA
+    bnez t1, window_selected_done
     or t4, t2, t3
-window_selected_two:
-    b window_selected_done
-    move t4, t3
-window_selected_one:
-    move t4, t2
+    beqz a1, window_selected_done
+    li t8, 1
+    beq a1, t8, window_selected_done
+    and t4, t2, t3
+    li t8, 2
+    beq a1, t8, window_selected_done
+    xor t4, t2, t3
+    xori t4, t4, 1 // XNOR
 
 window_selected_done:
     // a2 chooses the selected set (1) or its complement (0).

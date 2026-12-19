@@ -63,6 +63,9 @@ jobs:
       - name: Check linked window spans against the pixel reference
         run: python3 scripts/test_window_linked.py build/src/rsp_main.elf build/src/rsp_mode7.elf
 
+      - name: Verify regular background rows at the scissor boundary
+        run: python3 scripts/test_rsp_bg_start.py build/src/rsp_main.elf
+
       - name: Check production build isolation
         run: |
           python3 scripts/check_release_package.py \

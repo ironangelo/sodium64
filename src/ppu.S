@@ -359,17 +359,18 @@ vcount_irq:
 
     // Set the V-count IRQ flag
     li t0, 0x80
-    sb t0, timeup
+    lui t1, %hi(timeup)
     j run_line
-    nop
+    sb t0, %lo(timeup)(t1)
 
-.align 5
 make_section: // a0: line
-    // Set bounds for the current frame section
+    // Close this section before inspecting its bounds. A mode change may
+    // conservatively end a run. Recheck the queued mode in the helper.
+    lbu t0, bg_mode
     lw t1, section_ptr
-    addi t1, t1, -1
     addi a0, a0, -1
-    sb a0, (t1)
+    beq t0, 8, layer_guard
+    sb a0, -1(t1)
 
 section_init:
     // Check if OAM should be updated
@@ -475,8 +476,8 @@ hcomp_cgram_begin_frame:
     la t0, cgram
     li t4, 0x200
 hcomp_cgram_base_loop:
-    addi t4, t4, -2
     lhu t3, 0(t0)
+    addi t4, t4, -2
     andi t3, t3, 0x7FFF
     sh t3, 0(t1)
 
@@ -489,16 +490,18 @@ hcomp_cgram_base_loop:
     srl t7, t7, 9
     or t6, t6, t7
     ori t6, t6, 0x1
-    sll t7, t6, 16
+    // Build four copies of the same RGBA5551 value. Use a 64-bit shift
+    // even for the first pair to avoid sign-extending the red component.
+    dsll t7, t6, 16
     or t6, t6, t7
-    sw t6, 0(t5)
-    sw t6, 4(t5)
+    dsll32 t7, t6, 0
+    or t6, t6, t7
+    sd t6, 0(t5)
 
     addi t0, t0, 2
     addi t1, t1, 2
-    addi t5, t5, 8
     bnez t4, hcomp_cgram_base_loop
-    nop
+    addi t5, t5, 8
     jr ra
     nop
 
@@ -1840,3 +1843,85 @@ write_vtimeh: // a1: value
     sb t0, vtime
     jr ra
     nop
+
+
+// Keep the row test outside the scanline and register handlers.
+.pushsection .text.layer_guard, "ax", @progbits
+.align 4
+layer_guard:
+    // Preserve every section, palette event and backdrop fill. Defer layers
+    // only across adjacent nonempty Mode 1 sections separated by a single
+    // backdrop write. The previous section must cover exactly one row.
+    addiu t1, t1, -SECTION_SIZE
+    lbu t0, queue_id
+    lw t2, sect_queues(t0)
+    addiu t2, t2, 2 * SECTION_SIZE
+    sltu t2, t1, t2
+    bnez t2, section_init
+    lbu t2, 61(t1) // BG_MODE
+    // write_bgmode maps Mode 1 with high BG3 priority to index 8.
+    bne t2, 8, section_init
+    lbu t2, 62(t1) // STAT_FLAGS: no forced blank or new OAM
+    bnez t2, section_init
+    lbu t2, 56(t1) // CGADSUB: no backdrop math
+    andi t2, t2, 0x20
+    bnez t2, section_init
+    lbu t2, 59(t1) // no layer windows
+    bnez t2, section_init
+    lbu t2, 60(t1)
+    bnez t2, section_init
+    lbu t2, -1(t1)
+    sltu t3, t2, a0
+    beqz t3, section_init
+    lbu t3, -1 - SECTION_SIZE(t1)
+    addiu t3, t3, 1
+    bne t2, t3, section_init
+    lbu t2, -2(t1)
+    sltiu t2, t2, 31 // reject flags, cap the deferred span
+    beqz t2, section_init
+    nop
+    lbu t2, hcomp_cgram_event_overflow
+    bnez t2, section_init
+    nop
+    lw t2, hcomp_cgram_event_ptr
+    lw t0, hcomp_cgram_event_queues(t0)
+    addiu t0, t0, 12
+    // Locate the current marker before any not-yet-sectioned writes.
+layer_marker:
+    sltu t3, t2, t0
+    bnez t3, section_init
+    addiu t2, t2, -4
+    lh t3, 2(t2)
+    bgez t3, layer_marker
+    nop
+    lhu t3, -2(t2)
+    bnez t3, section_init
+    lh t3, -6(t2)
+    bgez t3, section_init
+    nop
+
+    // Exact comparison of all 62 state bytes except MAIN_COLOR at 40..41.
+    .irp offset, 0,8,16,24,32,40,48
+        ld t2, \offset(t1)
+        ld t3, \offset - SECTION_SIZE(t1)
+        .if \offset == 40
+            dsll t2, t2, 16
+            dsll t3, t3, 16
+        .endif
+        bne t2, t3, section_init
+        nop
+    .endr
+    lw t2, 56(t1)
+    lw t3, 56 - SECTION_SIZE(t1)
+    bne t2, t3, section_init
+    lhu t2, 60(t1)
+    lhu t3, 60 - SECTION_SIZE(t1)
+    bne t2, t3, section_init
+    lbu t2, -2(t1)
+    ori t3, t2, 0x20
+    sb t3, -2(t1)
+    addiu t2, t2, 1
+    sb t2, 62(t1)
+    b section_init
+    nop
+.popsection

@@ -37,7 +37,13 @@ dsp_regs: .byte 0:0x80
 // Append the zeroed cache after the original data contributions. Existing
 // DSP/PPU/APU tables keep their addresses. One host halfword has reversed
 // byte lanes relative to the guest pitch-register pair.
+#ifdef SODIUM64_REMOTE
+// The remote build has limited space before the page-aligned guest RAM.
+// Its loader clears this cache alongside the DMA state.
+.pushsection .bss.pitch_cache, "aw", @nobits
+#else
 .pushsection .data.pitch_cache, "aw"
+#endif
 .align 4
 dsp_pitches: .word 0:0x20
 .popsection

@@ -118,6 +118,17 @@ reload_end:
     jr ra
     nop
 
+// The high table of a full OAM upload is linear. Use the space before
+// the next aligned handler for this tail of dma_oam_pair.
+dma_oam_byte:
+    lbu v0, (a0)
+    addiu t0, t0, 1
+    sb v0, -1(t0)
+    bne t0, t1, dma_oam_byte
+    addiu a0, a0, 1
+    b dma_block_done
+    addi s5, s5, -RAM_CYCLE * 32
+
 .align 5
 trigger_hdma:
     // Set initial HDMA values and check if any channels are enabled
@@ -336,11 +347,12 @@ cpu_io:
 
     // Decrement byte counter and continue until it hits zero
     sll t0, t9, 2
-    lhu t1, dastbx + 2(t0)
+    lui t1, %hi(dastbx+2)
+    addu t0, t0, t1
+    lhu t1, %lo(dastbx+2)(t0)
     addi t1, t1, -1
-    sh t1, dastbx + 2(t0)
     bnez t1, cpu_io
-    nop
+    sh t1, %lo(dastbx+2)(t0)
     b dma_end
     nop
 
@@ -395,9 +407,9 @@ dma_end:
 dma_route:
     andi t1, t0, 0x80
     bnez t1, io_cpu
-    addiu t0, t0, -1
-    bnez t0, cpu_io
-    nop
+    addiu t1, t0, -1
+    bnez t1, dma_oam
+    andi t1, t0, 0x1D // OAM: incrementing source, fixed port (modes 0 and 2)
 dma_vram:
     lbu t0, bbadx(t9)
     bne t0, 0x18, cpu_io
@@ -453,239 +465,136 @@ dma_vram_pair:
     addi s5, s5, -RAM_CYCLE * 2
 
     sh t1, vmadd
+    li t2, 0x19
+dma_block_done:
     sll t0, t9, 2
     sh a0, a1tbx + 2(t0)
     sh zero, dastbx + 2(t0)
     b dma_end
-    li a0, 0x19
+    move a0, t2
 .popsection
 
-.align 5
 write_hdmaen: // a1: value
     // Write to the HDMAEN register and update the HDMA mask
-    sb a1, hdmaen
-    lbu t0, hdma_mask
-    lbu t1, end_mask
+    // The three bytes share a single aligned 16-byte header.
+.set push
+.set noat
+    lui $1, %hi(hdmaen)
+    sb a1, %lo(hdmaen)($1)
+    lbu t0, %lo(hdma_mask)($1)
+    lbu t1, %lo(end_mask)($1)
     or t0, t0, a1
     xori t1, t1, 0xFF
     and t0, t0, t1
-    sb t0, hdma_mask
     jr ra
-    nop
+    sb t0, %lo(hdma_mask)($1)
+.set pop
 
-.align 5
-read_dmapx: // a0: address - v0: value
-    // Read from one of the DMAPx registers
-    srl t0, a0, 4
-    andi t0, t0, 0x7
-    lbu v0, dmapx(t0)
-    jr ra
-    nop
+// Batch whole low-table pairs, optionally followed by the 32-byte high
+// table. Channels that wrap or split a pair stay on the scalar path.
+dma_oam:
+    .equ port_offset, bbadx - a1tbx
+    .equ count_offset, dastbx + 2 - a1tbx
+    bnez t1, cpu_io
+    lui t3, %hi(a1tbx)
+    addiu t3, t3, %lo(a1tbx)
+    addu t1, t3, t9
+    lbu t1, %lo(port_offset)(t1)
+    sll t0, t9, 2
+    bne t1, 4, cpu_io
+    addu t3, t3, t0
+    lhu t2, %lo(count_offset)(t3)
+    lw a0, (t3)
+    lhu v0, oam_addr
+    beqz t2, cpu_io
+    andi t0, v0, 0xFE01 // even offset in the low table
+    bnez t0, cpu_io
+    addu a1, v0, t2 // end, exclusive
+    andi t0, t2, 1
+    bnez t0, cpu_io
+    sltiu t0, a1, 0x201
+    bnez t0, 2f
+    move t3, a1 // end of paired writes
+    bne a1, 0x220, cpu_io
+    li t3, 0x200
+2:
+    srl t0, a0, 17
+    // Only WRAM in banks 7E-7F or the 8 KiB system bank mirrors.
+    // A channel crossing the end of either region stays scalar.
+    andi t1, a0, 0xFFFF
+    addu t1, t1, t2
+    addiu t1, t1, -1
+    beq t0, 0x3F, 3f
+    srl t2, t1, 16
+    andi t0, t0, 0x20
+    bnez t0, cpu_io
+    srl t2, t1, 13
+3:
+    bnez t2, cpu_io
+    lui t0, %hi(stat_flags)
+    sh a1, oam_addr
+    lbu t1, %lo(stat_flags)(t0)
+    ori t1, t1, 0x40
+    sb t1, %lo(stat_flags)(t0)
 
-.align 5
-read_bbadx: // a0: address - v0: value
-    // Get the low byte of one of the I/O addresses
-    srl t0, a0, 4
-    andi t0, t0, 0x7
-    lbu v0, bbadx(t0)
-    jr ra
-    nop
+    // Keep a0 on the byte being read even at a TLB refill. The low
+    // table uses swapped pairs and the high table stores single bytes.
+    la t0, oam
+    addu t1, t0, t3
+    addu t0, t0, v0
+    move t2, a1
+dma_oam_pair:
+    lbu a1, (a0)
+    addiu a0, a0, 1
+    lbu v0, (a0)
+    addiu t0, t0, 2
+    sb a1, -1(t0)
+    sb v0, -2(t0)
+    addiu a0, a0, 1
+    bne t0, t1, dma_oam_pair
+    addi s5, s5, -RAM_CYCLE * 2
+    sb a1, oam_lsb
+    bne t2, 0x220, dma_block_done
+    li t2, 4
+    b dma_oam_byte
+    addiu t1, t1, 32
 
-.align 5
-read_a1txl: // a0: address - v0: value
-    // Get the low byte of one of the CPU addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    lbu v0, a1tbx + 3(t0)
+// Pack the byte accessors to keep the DMA code within the USB build's
+// memory budget. A1B writes also update the current HDMA address bank.
+.macro DMA_REG name, field, shift, mask
+.set push
+.set noat
+read_\name:
+    srl t0, a0, \shift
+    andi t0, t0, \mask
+    lui $1, %hi(\field)
+    addu $1, $1, t0
     jr ra
-    nop
+    lbu v0, %lo(\field)($1)
+write_\name:
+    srl t0, a0, \shift
+    andi t0, t0, \mask
+.ifc \name,a1bx
+    lui $1, %hi(a2abx+1)
+    addu $1, $1, t0
+    sb a1, %lo(a2abx+1)($1)
+.endif
+    lui $1, %hi(\field)
+    addu $1, $1, t0
+    jr ra
+    sb a1, %lo(\field)($1)
+.set pop
+.endm
 
-.align 5
-read_a1txh: // a0: address - v0: value
-    // Get the high byte of one of the CPU addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    lbu v0, a1tbx + 2(t0)
-    jr ra
-    nop
-
-.align 5
-read_a1bx: // a0: address - v0: value
-    // Get the bank of one of the CPU addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    lbu v0, a1tbx + 1(t0)
-    jr ra
-    nop
-
-.align 5
-read_dasxl: // a0: address - v0: value
-    // Get the low byte of one of the byte counters
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    lbu v0, dastbx + 3(t0)
-    jr ra
-    nop
-
-.align 5
-read_dasxh: // a0: address - v0: value
-    // Get the high byte of one of the byte counters
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    lbu v0, dastbx + 2(t0)
-    jr ra
-    nop
-
-.align 5
-read_dasbx: // a0: address - v0: value
-    // Get the bank of one of the indirect HDMA addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    lbu v0, dastbx + 1(t0)
-    jr ra
-    nop
-
-.align 5
-read_a2axl: // a0: address - v0: value
-    // Get the low byte of one of the HDMA current addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    lbu v0, a2abx + 3(t0)
-    jr ra
-    nop
-
-.align 5
-read_a2axh: // a0: address - v0: value
-    // Get the high byte of one of the HDMA current addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    lbu v0, a2abx + 2(t0)
-    jr ra
-    nop
-
-.align 5
-read_ntrlx: // a0: address - v0: value
-    // Get one of the HDMA line counters
-    srl t0, a0, 4
-    andi t0, t0, 0x7
-    lbu v0, ntrlx(t0)
-    jr ra
-    nop
-
-.align 5
-read_unusedx: // a0: address - v0: value
-    // Get one of the unused DMA values
-    srl t0, a0, 4
-    andi t0, t0, 0x7
-    lbu v0, unusedx(t0)
-    jr ra
-    nop
-
-.align 5
-write_dmapx: // a0: address, a1: value
-    // Write to one of the DMAPx registers
-    srl t0, a0, 4
-    andi t0, t0, 0x7
-    sb a1, dmapx(t0)
-    jr ra
-    nop
-
-.align 5
-write_bbadx: // a0: address, a1: value
-    // Set the low byte of one of the I/O addresses
-    srl t0, a0, 4
-    andi t0, t0, 0x7
-    sb a1, bbadx(t0)
-    jr ra
-    nop
-
-.align 5
-write_a1txl: // a0: address, a1: value
-    // Set the low byte of one of the CPU addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    sb a1, a1tbx + 3(t0)
-    jr ra
-    nop
-
-.align 5
-write_a1txh: // a0: address, a1: value
-    // Set the high byte of one of the CPU addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    sb a1, a1tbx + 2(t0)
-    jr ra
-    nop
-
-.align 5
-write_a1bx: // a0: address, a1: value
-    // Set the bank of one of the CPU addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    sb a1, a1tbx + 1(t0)
-    sb a1, a2abx + 1(t0)
-    jr ra
-    nop
-
-.align 5
-write_dasxl: // a0: address, a1: value
-    // Set the low byte of one of the byte counters
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    sb a1, dastbx + 3(t0)
-    jr ra
-    nop
-
-.align 5
-write_dasxh: // a0: address, a1: value
-    // Set the high byte of one of the byte counters
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    sb a1, dastbx + 2(t0)
-    jr ra
-    nop
-
-.align 5
-write_dasbx: // a0: address, a1: value
-    // Set the bank of one of the indirect HDMA addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    sb a1, dastbx + 1(t0)
-    jr ra
-    nop
-
-.align 5
-write_a2axl: // a0: address, a1: value
-    // Set the low byte of one of the HDMA current addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    sb a1, a2abx + 3(t0)
-    jr ra
-    nop
-
-.align 5
-write_a2axh: // a0: address, a1: value
-    // Set the high byte of one of the HDMA current addresses
-    srl t0, a0, 2
-    andi t0, t0, 0x1C
-    sb a1, a2abx + 2(t0)
-    jr ra
-    nop
-
-.align 5
-write_ntrlx: // a0: address, a1: value
-    // Set one of the HDMA line counters
-    srl t0, a0, 4
-    andi t0, t0, 0x7
-    sb a1, ntrlx(t0)
-    jr ra
-    nop
-
-.align 5
-write_unusedx: // a0: address, a1: value
-    // Set one of the unused DMA values
-    srl t0, a0, 4
-    andi t0, t0, 0x7
-    sb a1, unusedx(t0)
-    jr ra
-    nop
+DMA_REG dmapx,   dmapx,    4, 7
+DMA_REG bbadx,   bbadx,    4, 7
+DMA_REG a1txl,   a1tbx+3,  2, 0x1C
+DMA_REG a1txh,   a1tbx+2,  2, 0x1C
+DMA_REG a1bx,    a1tbx+1,  2, 0x1C
+DMA_REG dasxl,   dastbx+3, 2, 0x1C
+DMA_REG dasxh,   dastbx+2, 2, 0x1C
+DMA_REG dasbx,   dastbx+1, 2, 0x1C
+DMA_REG a2axl,   a2abx+3,  2, 0x1C
+DMA_REG a2axh,   a2abx+2,  2, 0x1C
+DMA_REG ntrlx,   ntrlx,    4, 7
+DMA_REG unusedx, unusedx,  4, 7

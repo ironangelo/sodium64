@@ -59,6 +59,7 @@
 .globl write_vmaddh
 .globl write_vmdatal
 .globl write_vmdatah
+.globl oam, oam_addr, oam_lsb, stat_flags
 .globl vram, vram_table, vmadd, vram_trans, vram_inch, vram_incl
 .globl write_m7sel
 .globl write_m7a
@@ -507,6 +508,16 @@ hcomp_cgram_base_loop:
     jr ra
     nop
 
+// Check HALT immediately. Only on a miss, leave a short CPU-only interval
+// between SP_STATUS reads while the RSP finishes the previous frame.
+rsp_wait_retry:
+    li t0, 64
+1:
+    bnez t0, 1b
+    addiu t0, t0, -1
+    b rsp_wait
+    nop
+
 .align 5
 update_frame:
     // Mark the current frame section as dirty
@@ -683,7 +694,7 @@ rsp_wait:
     // Wait until the RSP is finished rendering
     lw t0, 0xA4040010 // SP_STATUS
     andi t0, t0, 0x1 // Halt
-    beqz t0, rsp_wait
+    beqz t0, rsp_wait_retry
     xori t6, t5, 0x4
 
     // Update the software-rendered UI

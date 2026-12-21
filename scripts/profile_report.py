@@ -152,7 +152,7 @@ def subsystem_for_sample(pc: int, symbolicated: str, object_name: str | None) ->
 
     # Waits are decision-relevant by themselves, even though their instructions
     # live inside another module such as ppu.o or main.o.
-    if base == "rsp_wait":
+    if base in ("rsp_wait", "rsp_wait_retry"):
         return "RSP wait"
     if base == "frame_wait":
         return "frame/VI wait"

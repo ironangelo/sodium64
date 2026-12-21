@@ -51,6 +51,12 @@ jobs:
       - name: Check WRAM to VRAM DMA against the scalar transfer loop
         run: python3 scripts/test_vram_dma.py build/sodium64.elf
 
+      - name: Check full OAM transfers and DMA channel registers
+        run: python3 scripts/test_oam_dma.py build/sodium64.elf
+
+      - name: Check SP status polling and queue ownership
+        run: python3 scripts/test_rsp_wait.py build/sodium64.elf
+
       - name: Check controller auto-read and serial strobes
         run: python3 scripts/test_joy_auto_read.py build/sodium64.elf
 

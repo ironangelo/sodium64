@@ -142,6 +142,10 @@ Linker script and memory map
             "RSP wait",
         )
         self.assertEqual(
+            profile_report.subsystem_for_sample(0x80002020, "rsp_wait_retry+0x4", "ppu.o"),
+            "RSP wait",
+        )
+        self.assertEqual(
             profile_report.subsystem_for_sample(0x801C0100, "[APU JIT generated code]", None),
             "APU JIT generated",
         )

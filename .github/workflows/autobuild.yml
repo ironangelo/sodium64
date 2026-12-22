@@ -48,6 +48,9 @@ jobs:
           test "$checked" -gt 0
           echo "Linked CPU regression suites executed: $checked"
 
+      - name: Check read and write dispatch across all I/O ranges
+        run: python3 scripts/test_io_ranges.py build/sodium64.elf
+
       - name: Check WRAM to VRAM DMA against the scalar transfer loop
         run: python3 scripts/test_vram_dma.py build/sodium64.elf
 

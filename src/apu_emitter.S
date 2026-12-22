@@ -299,7 +299,9 @@ skip_pc:
     li t3, SH(S0, 0, 0)
 
     // Emit code to adjust APU cycle count and return to the main loop
-    la t0, cpu_execute
+    b jit_select_return
+    subu t1, a0, s0
+jit_emit_return:
     jal emit_j
     andi s2, s2, 0xFFFF
     li t0, ADDI(S3, S3, 0)
@@ -399,6 +401,7 @@ reset_next_group:
 
     li t0, JIT_BUFFER
     sw t0, jit_pointer
+    sb zero, apu_poll
     jr ra
     nop
 
@@ -625,3 +628,44 @@ emit_jal_encode:
     lui t1, 0x0C00
     j emit_op
     or t0, t0, t1
+
+.pushsection .text.jit_poll, "ax", @progbits
+// Recognize only a complete same-page absolute timer read and its
+// backward BEQ. Keep the original body, source tags and all cycle debits.
+jit_select_return:
+    la t0, cpu_execute
+    bne t1, 5, jit_emit_return
+    andi t2, s0, 63
+    sltiu t2, t2, 59
+    beqz t2, jit_emit_return
+    srl t2, s0, 6
+    xori t2, t2, 0x3ff
+    beqz t2, jit_emit_return
+    nop
+    lbu t1, apu_clock
+    bne t1, APU_CYCLE, jit_emit_return
+    nop
+    la t2, apu_ram
+    addu t2, t2, s0
+    lbu t1, 0(t2)
+    beq t1, 0xe5, jit_check_timer // MOV A,abs
+    nop
+    beq t1, 0xe9, jit_check_timer // MOV X,abs
+    nop
+    bne t1, 0xec, jit_emit_return // MOV Y,abs
+    nop
+jit_check_timer:
+    lbu t1, 1(t2)
+    sltiu t1, t1, 0xfd
+    bnez t1, jit_emit_return
+    lbu t1, 2(t2)
+    bnez t1, jit_emit_return
+    lbu t1, 3(t2)
+    bne t1, 0xf0, jit_emit_return
+    lbu t1, 4(t2)
+    bne t1, 0xfb, jit_emit_return
+    nop
+    la t0, apu_poll_return
+    b jit_emit_return
+    nop
+.popsection

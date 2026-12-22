@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify linked lookup publication, invalidation and replay with exact bounds."""
 import argparse
+from collections import ChainMap
 from linked_cpu_regression import CPU, load_elf, sx32
 
 PHYSICAL = 0x1fffffff
@@ -15,6 +16,10 @@ def check(memory, symbols):
     cpu = CPU(memory.copy())
     start, end = symbols['jit_lookup'], symbols['jit_pointer']
     flags = symbols.get('jit_lookup_live_groups')
+    poll = symbols.get('apu_poll')
+    if poll is not None:
+        cpu.write(poll, 3, 1)
+        cpu.memory_writes.clear()
     assert start % 8 == end % 8 == 0 and end-start == 0x40000
     lo, hi = start & PHYSICAL, end & PHYSICAL
     # Every pointer, including stale or never-replayed entries, starts nonzero.
@@ -28,6 +33,10 @@ def check(memory, symbols):
     before = cpu.regs.copy()
     cp, product = cpu.cp.copy(), (cpu.hi, cpu.lo)
     cpu.execute(symbols['reset_buffer'], stop=symbols['compile_block'])
+    if poll is not None:
+        assert cpu.read(poll, 1) == 0
+        assert cpu.memory_writes[-1] == (poll & PHYSICAL, 1, 0)
+        assert sum(a == (poll & PHYSICAL) for a, _, _ in cpu.memory_writes) == 1
     assert cpu.blob(start, hi-lo) == bytes(hi-lo), 'lookup entry survived reset'
     assert cpu.blob(start-32, 32) == bytes([0xa5])*32, 'leading owner overwritten'
     assert cpu.blob(end+4, 28) == bytes([0xa5])*28, 'trailing owner overwritten'
@@ -40,6 +49,9 @@ def check(memory, symbols):
     coverage = set()
     cleared_groups = []
     for address, width, value in cpu.memory_writes:
+        if poll is not None and address == (poll & PHYSICAL):
+            assert (width, value) == (1, 0)
+            continue
         assert value == 0 or address == hi, 'nonzero lookup publication during reset'
         if flags is not None and owner <= address < owner+GROUP_COUNT:
             assert width == 1 and value == 0, 'invalid live-group clear'
@@ -298,6 +310,75 @@ def check_clock_change(memory, symbols):
     return len(pcs)*2
 
 
+def check_timer_poll(memory, s):
+    """Reach the emitted return, repeat one iteration, then force every exit."""
+    from test_apu_known_io_read import FIELDS, initial_state, oracle
+    assert s['apu_halt'] % 2 == 0 and s['apu_poll'] == s['apu_halt'] + 1
+    count = 0
+    for op, reg in ((0xe5, 'apu_accum'), (0xe9, 'apu_reg_x'), (0xec, 'apu_reg_y')):
+        for timer in range(3):
+            for event in ('before', 'exact', 'after', 'late', 'pending', 'source', 'dsp',
+                          'clock', 'cross', 'ipl', 'other_operand', 'branch'):
+                cpu = CPU(ChainMap({}, memory))
+                clock = 42 if event == 'clock' else 21
+                pc = {'cross': 0x23c, 'ipl': 0xffc0}.get(event, 0x235)
+                cpu.write(s['apu_count'], pc, 2)
+                cpu.write(s['apu_clock'], clock, 1)
+                cpu.write(s['apu_flags'], 0xfd, 1)
+                cpu.write(s['apu_map'] + 1023, 0, 1)
+                cpu.write(s[reg], 0x85, 1)
+                port = 0xfd + timer
+                code = [op, port, int(event == 'other_operand'), 0xf0, 0xfc if event == 'branch' else 0xfb]
+                for i, v in enumerate(code):
+                    cpu.write(s['apu_ram'] + pc + i, v, 1)
+
+                def set_timer(mode, pending):
+                    case = dict(address=port, clock=clock, timer=mode)
+                    state = initial_state(case)
+                    state['apu_tmouts'][timer] = pending
+                    for key, values in state.items():
+                        for i, value in enumerate(values):
+                            width = FIELDS[key][0]
+                            cpu.write(s[key] + i*width, value, width)
+                    return oracle(case, state)
+
+                def dispatch():
+                    cpu.pattern()
+                    cpu.regs[19], cpu.regs[7] = 100000, 99700
+                    cpu.memory_writes.clear()
+                    cpu.execute(s['apu_execute'], stop=s['cpu_execute'], max_steps=15000)
+                    return (cpu.read(s['apu_count'], 2), cpu.read(s[reg], 1),
+                            cpu.read(s['apu_flags'], 1), 100000-cpu.regs[19])
+
+                set_timer('idle', 0)
+                first = dispatch()
+                count += 1
+                if event in ('clock', 'cross', 'ipl', 'other_operand', 'branch'):
+                    assert not cpu.read(s['apu_poll'], 1), ('ineligible timer poll', event)
+                    continue
+                assert first == (pc, 0, 0x7f, 168)
+                assert cpu.read(s['apu_poll'], 1) == timer + 1
+                assert dispatch() == first and not cpu.memory_writes
+                if event == 'dsp':
+                    cpu.regs[7] = cpu.regs[19]
+                    cpu.execute(s['apu_execute'], stop=s['dsp_sample'], max_steps=8)
+                    assert not cpu.memory_writes
+                elif event == 'source':
+                    cpu.write(s['apu_ram'] + pc + 4, 0xfa, 1)
+                    cpu.write(s['jit_tags'] + (pc >> 6)*4, 1)
+                    assert dispatch() == (pc-1, 0, 0x7f, 168)
+                    assert not cpu.read(s['apu_poll'], 1)
+                else:
+                    value, expected = set_timer('idle', 9) if event == 'pending' else set_timer(event, 0)
+                    assert dispatch() == ((pc+5, value, 0x7d, 126) if value else first)
+                    for key, values in expected.items():
+                        width = FIELDS[key][0]
+                        for i, v in enumerate(values):
+                            assert cpu.read(s[key] + i*width, width) == v & ((1 << (8*width))-1)
+                    assert cpu.read(s['apu_poll'], 1) == (0 if value else timer + 1)
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('elf')
@@ -307,6 +388,7 @@ def main():
     publications = check_publication(memory, symbols) if 'jit_lookup_live_groups' in symbols else 0
     overflow_replays = check_overflow_replay(memory, symbols)
     clock_rebuilds = check_clock_change(memory, symbols)
+    polls = check_timer_poll(memory, symbols)
     # Real emitted-code faults: omit a store, omit the delay-slot store, or
     # stop one batch early. All must fail independently of the positive run.
     begin, end = symbols['reset_loop'], symbols['compile_block']
@@ -382,7 +464,7 @@ def main():
             raise AssertionError('missing live-group store fault accepted')
         faults += 1
     print(f'APU_LOOKUP_RESET PASS entries=65536 bytes=262144 faults={faults} instructions={steps} '
-          f'publications={publications} overflow_replays={overflow_replays} '
+          f'publications={publications} overflow_replays={overflow_replays} timer_poll_cases={polls} '
           f'clock_rebuilds={clock_rebuilds} source_revalidation_cases={revalidation_cases} menu_transitions=4; no N64 timing claim')
 
 

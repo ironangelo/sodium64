@@ -81,7 +81,11 @@ read_iomap:
     .word read_apuio0, read_apuio1, read_apuio2, read_apuio3 // 0x2178-0x217B
     .word read_apuio0, read_apuio1, read_apuio2, read_apuio3 // 0x217C-0x217F
     .word read_wmdata, read_unk, read_unk, read_unk // 0x2180-0x2183
-    .word read_unk:(0x4013 - 0x2183) // 0x2184-0x4013
+    // Keep the bottom table contiguous for DMA and HDMA. The empty
+    // $2800-$3FFF interval needs no per-address handler pointers.
+    .word read_unk:(0x27FF - 0x2183)
+read_iomap_high:
+    .word read_unk:0x14 // 0x4000-0x4013
     .word read_unk, read_unk, read_joya, read_joyb // 0x4014-0x4017
     .word read_unk:(0x420F - 0x4017) // 0x4018-0x420F
     .word read_rdnmi, read_timeup, read_hvbjoy, read_unk // 0x4210-0x4213
@@ -155,7 +159,9 @@ write_iomap:
     .word write_apuio0, write_apuio1, write_apuio2, write_apuio3 // 0x2178-0x217B
     .word write_apuio0, write_apuio1, write_apuio2, write_apuio3 // 0x217C-0x217F
     .word write_wmdata, write_wmaddl, write_wmaddm, write_wmaddh // 0x2180-0x2183
-    .word write_unk:(0x4013 - 0x2183) // 0x2184-0x4013
+    .word write_unk:(0x27FF - 0x2183)
+write_iomap_high:
+    .word write_unk:0x14 // 0x4000-0x4013
     .word write_unk, write_unk, write_joywr, write_unk // 0x4014-0x4017
     .word write_unk:(0x41FF - 0x4017) // 0x4018-0x41FF
     .word write_nmitimen, write_unk, write_wrmpya, write_wrmpyb // 0x4200-0x4203
@@ -615,7 +621,7 @@ tlbl_io:
     // Look up an I/O read function if no memory is mapped
     andi a0, a0, 0xFFFF
     addi t0, a0, -0x2100
-    bgeu t0, 0x4380 - 0x2100, tlbl_unk
+    bgeu t0, 0x2800 - 0x2100, tlbl_high
     sll t0, t0, 2
     lw k0, read_iomap(t0)
 
@@ -702,7 +708,7 @@ tlbs_io:
     // Look up an I/O write function if no memory is mapped
     andi a0, a0, 0xFFFF
     addi t0, a0, -0x2100
-    bgeu t0, 0x4380 - 0x2100, tlbs_unk
+    bgeu t0, 0x2800 - 0x2100, tlbs_high
     sll t0, t0, 2
     lw k0, write_iomap(t0)
 
@@ -822,3 +828,26 @@ write_wmaddh: // a1: value
     sb t0, wmadd + 1
     jr ra
     nop
+
+.pushsection .text.io_high, "ax", @progbits
+// The incoming offset from $2100 is already scaled by four. Preserve
+// the original DSP-1 fallback and register contract outside the gap.
+.macro IO_HIGH prefix, kind
+\prefix\()_high:
+    addiu t0, a0, -0x4000
+    bgeu t0, 0x380, .Loutside\@
+    sll t0, t0, 2
+    lw k0, \kind\()_iomap_high(t0)
+    b \prefix\()_ret
+    nop
+.Loutside\@:
+    addiu t0, a0, -0x2800
+    bgeu t0, 0x1800, \prefix\()_unk
+    nop
+    la k0, \kind\()_unk
+    b \prefix\()_ret
+    nop
+.endm
+    IO_HIGH tlbl, read
+    IO_HIGH tlbs, write
+.popsection

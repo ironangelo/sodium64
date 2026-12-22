@@ -30,6 +30,8 @@
 .globl apu_flags
 .globl apu_clock
 .globl apu_halt
+.globl apu_poll
+.globl apu_poll_return
 
 .globl apu_execute
 .globl apu_read8
@@ -70,6 +72,7 @@ apu_tmdivs: .byte 0:3
 apu_tmouts: .byte 0:3
 apu_control: .byte 0xB0
 apu_halt: .byte 0
+apu_poll: .byte 0 // low byte of the aligned halt/poll pair
 
 .align 4
 apu_count: .hword 0xFFC0
@@ -79,6 +82,9 @@ apu_accum: .byte 0
 apu_stack: .byte 0xFF
 apu_flags: .byte 0
 apu_clock: .byte APU_CYCLE
+apu_poll_pc: .hword 0
+.align 2
+apu_poll_tag: .word 0
 
 .align 4
 read_iomap:
@@ -106,8 +112,8 @@ apu_execute:
 
     // WAIT/STOP remain latched until reset. Service their read+idle pair at
     // scheduler boundaries instead of decoding another opcode.
-    lbu t1, apu_halt
-    bnez t1, apu_halted
+    lhu t1, apu_halt
+    bnez t1, apu_latched
     nop
 
     lw t0, jit_lookup(t0)
@@ -748,3 +754,50 @@ write_apuio3: // a1: value
     sb a1, apu_inputs + 3
     jr ra
     nop
+
+.pushsection .text.apu_poll, "ax", @progbits
+// Only the JIT for MOV reg, $00FD..$00FF / BEQ -5 returns here.
+// The ordinary read cleared the counter. A taken branch committed zero
+// to the destination, N=0, Z=1 and the same PC. Keep the source epoch.
+apu_poll_return:
+    andi t0, s1, 2
+    beqz t0, cpu_execute
+    srl t0, s0, 6
+    sll t0, t0, 2
+    lw t0, jit_tags(t0)
+    sh s0, apu_poll_pc
+    sw t0, apu_poll_tag
+    addiu t1, a0, -0xfc
+    sb t1, apu_poll
+    j cpu_execute
+    nop
+
+apu_latched:
+    sltiu t2, t1, 4
+    beqz t2, apu_halted
+    srl t2, s0, 6
+    lhu t3, apu_poll_pc
+    bne s0, t3, apu_leave_poll
+    sll t2, t2, 2
+    lw t2, jit_tags(t2)
+    lw t3, apu_poll_tag
+    bne t2, t3, apu_leave_poll
+    sll t2, t1, 2
+    // Match the bus phase of apu_read8. On equality, overflow, or a
+    // pending count, use the unmodified compiled block and timer handler.
+    lw t3, apu_ocycles - 4(t2)
+    addiu t2, s3, -APU_CYCLE
+    ble t2, t3, apu_leave_poll
+    nop
+    lbu t3, apu_tmouts - 1(t1)
+    bnez t3, apu_leave_poll
+    nop
+    // One taken iteration, 4 cycles per instruction. No batching across
+    // S-CPU, PPU or DSP deadlines. No other guest state changes.
+    j cpu_execute
+    addiu s3, s3, -(8 * APU_CYCLE)
+apu_leave_poll:
+    sb zero, apu_poll
+    j apu_execute
+    nop
+.popsection

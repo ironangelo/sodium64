@@ -160,8 +160,10 @@ clear_vram:
     addi t0, t0, 8
 
     // Initialize the VI to display a 16-bit 256x224 framebuffer
+clock_init:
+    b clock_setup
     lui t0, 0xA440 // VI register upper address
-    li t1, 0x00000202 // 16-bit pixel format, no anti-aliasing
+clock_ready:
     sw t1, 0x0000(t0) // VI_CONTROL
     li t1, FRAMEBUFFER1 // Framebuffer address
     sw t1, 0x0004(t0) // VI_ORIGIN
@@ -173,7 +175,7 @@ clear_vram:
     sw t1, 0x0010(t0) // VI_V_CURRENT
     li t1, 0x03E52239 // Various timing parameters
     sw t1, 0x0014(t0) // VI_BURST
-    li t1, 0x0000020D // Lines per frame (NTSC standard)
+    move t1, t2
     sw t1, 0x0018(t0) // VI_V_SYNC
     li t1, 0x00000C15 // Quarter-pixels per line
     sw t1, 0x001C(t0) // VI_H_SYNC
@@ -194,12 +196,13 @@ clear_vram:
     lui t0, 0xA450 // AI register upper address
     li t1, 0x00000001 // DMA enable
     sw t1, 0x0008(t0) // AI_CONTROL
-    li t1, 48681812 / (60 * 262 * 341 * 4 / DSP_SAMPLE) + 1
+    move t1, t3
     sw t1, 0x0010(t0) // AI_DAC_RATE
     li t1, 0x0000000F // 16-bit - 1
     sw t1, 0x0014(t0) // AI_BIT_RATE
 
     // Update the exception vectors
+clock_end:
     lui t0, 0xA000
     ld t1, exception_vector
     sd t1, 0x0000(t0)
@@ -473,3 +476,32 @@ loop:
     // Wait until the system resets
     b loop
     nop
+
+.pushsection .text.clock_setup, "ax", @progbits
+clock_setup:
+    // Maintain the old pair for other TV types and unknown boot info.
+    li t2, 525
+    li t3, 48681812 / (60 * 262 * 341 * 4 / DSP_SAMPLE) + 1
+    lbu t4, 0xA4000009 // Modern IPL3 boot-info TV type, still in DMEM.
+    bne t4, 1, clock_return
+    lui t5, 1
+clock_wait:
+    // Start the timing writes in vertical blank and bound the boot wait.
+    lw t4, 0x10(t0)
+    sltiu t4, t4, 16
+    bnez t4, clock_ntsc
+    addiu t5, t5, -1
+    bnez t5, clock_wait
+    nop
+    b clock_return
+    nop
+clock_ntsc:
+    // 262 progressive lines at unchanged horizontal timing. The SNES core
+    // produces 262 * 1364 / DSP_SAMPLE stereo pairs per frame. Use the
+    // closest integer DAC divisor to the resulting production rate.
+    li t2, 262 * 2 - 1
+    li t3, (3094 * DSP_SAMPLE + 682) / 1364 - 1
+clock_return:
+    b clock_ready
+    li t1, 0x00000202 // 16-bit pixel format, no anti-aliasing
+.popsection

@@ -83,6 +83,56 @@ def scheduler_check(memory, symbols):
     return 2048
 
 
+def channel_check(memory, s):
+    """Exercise sparse masks and independently address each channel and sample."""
+    cpu = CPU(memory.copy())
+    cases = 0
+    for mask in range(256):
+        for phase in range(4):
+            for noise in (0, 0x5a, 0xa5):
+                cpu.write(s['enabled'], mask, 1)
+                cpu.write(s['audio_set'], 4, 1)
+                cpu.write(s['dsp_timer'], 100, 2)
+                cpu.write(s['noise_step'], 65535, 2)
+                cpu.write(s['noise_sample'], -9123, 2)
+                cpu.write(s['dsp_pointer'], 0x200, 2)
+                cpu.write(s['dsp_regs']+0x3d, noise, 1)
+                left = right = 0
+                for v in range(8):
+                    offset = v*16
+                    index = (phase+v) & 3
+                    cpu.write(s['counters']+offset, index << 12, 2)
+                    cpu.write(s['dsp_pitches']+offset, 51+v, 2)
+                    cpu.write(s['next_steps']+offset, 99 if v == phase else 77, 2)
+                    cpu.write(s['mode_funcs']+offset, s['gain_mode'])
+                    cpu.write(s['dsp_regs']+offset+7, 64, 1)
+                    cpu.write(s['dsp_regs']+offset, 47, 1)
+                    cpu.write(s['dsp_regs']+offset+1, -38, 1)
+                    lvol, rvol = 913+v*33, -482+v*31
+                    cpu.write(s['cached_vols']+offset, lvol, 2)
+                    cpu.write(s['cached_vols']+offset+2, rvol, 2)
+                    samples = (0, -7000+v*17, 4050+v*213, 121+v*300)
+                    for i, value in enumerate(samples):
+                        cpu.write(s['cur_samples']+8*v+2*i, value, 2)
+                    if mask & (1 << v):
+                        if v == phase:
+                            lvol, rvol = 47*64, -38*64
+                        sample = -9123 if noise & (1 << v) else samples[3-index]
+                        left += sample*lvol // 16384
+                        right += sample*rvol // 16384
+                cpu.pattern()
+                cpu.execute(s['dsp_sample'], stop=s['apu_execute'])
+                expected = ((left & 65535) << 16) | (right & 65535)
+                assert cpu.read(s['dsp_buffer']+0x200) == expected, (mask, phase, noise)
+                for v in range(8):
+                    counter = ((phase+v) & 3) << 12
+                    if mask & (1 << v):
+                        counter += 51+v
+                    assert cpu.read(s['counters']+16*v, 2) == counter
+                cases += 1
+    return cases
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('elf')
@@ -90,6 +140,7 @@ def main():
     memory, symbols = load_elf(args.elf)
     cases = check(memory, symbols)
     scheduled = scheduler_check(memory, symbols)
+    channels = channel_check(memory, symbols)
     # Put the old destination register back in the actual linked SLL. The
     # independent sentinel invariant must reject it even if arithmetic agrees.
     entry = symbols['gain_time'] & 0x1fffffff
@@ -109,7 +160,7 @@ def main():
         pass
     else:
         raise AssertionError('old accumulator clobber accepted')
-    print(f'DSP_GAIN_OWNER PASS voices=8 GAIN_values=256 handler_cases={cases} scheduled_stereo={scheduled} faults=1; full waveform remains outside this gate')
+    print(f'DSP_GAIN_OWNER PASS voices=8 GAIN_values=256 handler_cases={cases} scheduled_stereo={scheduled} channel_cases={channels} faults=1; full waveform remains outside this gate')
 
 
 if __name__ == '__main__':

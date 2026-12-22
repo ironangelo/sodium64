@@ -141,80 +141,76 @@ not_zero:
     jal make_noise
     nop
 
+.equ VOICE_STEP, next_steps - mode_funcs
+.equ VOICE_PHASE, counters - mode_funcs
+.equ VOICE_LAST, cur_samples + 6 - mode_funcs
+.equ VOICE_LEFT, cached_vols - mode_funcs
+.equ VOICE_RIGHT, cached_vols + 2 - mode_funcs
+
 skip_noise:
     // Set initial values for generating a sample
-    li t6, -1 // Voice count
+    lbu sp, enabled
     li t5, 0 // Left sample
     li t4, 0 // Right sample
-    lbu sp, enabled
+    beqz sp, write_sample
+    move t6, zero
+    li t6, -1 // Voice count
+    // Walk the eight 16-byte records once per sample. Keep t8 as the
+    // original byte offset for the envelope, pitch and BRR handlers.
+    // Those handlers preserve v0. Only the envelope can repurpose a0.
+    la v0, mode_funcs - 16
+    lbu a0, dsp_regs + 0x3D // NON is stable throughout this DSP sample.
 
 next_voice:
-    // Check if a voice is enabled
     addi t6, t6, 1
     srl t0, sp, t6
     beqz t0, write_sample
     andi t0, t0, 0x1
     beqz t0, next_voice
+    addiu v0, v0, 16 // Advance across disabled channels as well.
 
-    // Handle an envelope step if the timer matches
+    lhu t0, %lo(VOICE_STEP)(v0)
     sll t8, t6, 4
-    lhu t0, next_steps(t8)
     bne t0, gp, get_pitch
     nop
-    lw t0, mode_funcs(t8)
+    lw t0, 0(v0)
     jalr t0
     nop
+    lbu a0, dsp_regs + 0x3D
 
 get_pitch:
-    // The write handler already maps each guest byte to the host lane.
     lhu t0, dsp_pitches(t8)
+    lui t9, %hi(counters)
     andi t0, t0, 0x3FFF
-    b get_pitch_counter
-    lui t9, %hi(counters)
-    nop // Preserve the following linked instructions and entry addresses.
-
-    // Keep the old counter-load extent, using its first word in the branch.
-    lui t9, %hi(counters)
 get_pitch_counter:
-    addu t9, t9, t8
-    lhu t9, %lo(counters)(t9)
+    lhu t9, %lo(VOICE_PHASE)(v0)
     addu t2, t9, t0
-    sh t2, counters(t8)
+    sh t2, %lo(VOICE_PHASE)(v0)
 
-    // Decode a new 4-sample BRR chunk if the counter overflows
+    // Decode a new 4-sample BRR chunk if the counter overflows.
     xor t9, t9, t2
     srl t9, t9, 14
     bnez t9, decode_chunk
     nop
 
 mix_sample:
-    // Load the noise sample if enabled for the voice
-    lbu t0, dsp_regs + 0x3D // NON
-    srl t0, t0, t6
-    andi t0, t0, 0x1
-    beqz t0, load_sample
-    nop
-    lh t0, noise_sample
-    b skip_sample
-
-load_sample:
-    // Load the current sample from the voice's buffer
-    sll t1, t6, 3
+    bnez a0, check_noise
     srl t3, t2, 11
-    andi t3, t3, 0x6
-    xori t3, t3, 0x6
-    add t1, t1, t3
-    lh t0, cur_samples(t1)
+load_sample:
+    // v0 advances 16 bytes per voice, the sample buffers only 8.
+    // Subtract the extra stride and select the reversed halfword.
+    sll t1, t6, 3
+    andi t3, t3, 6
+    or t1, t1, t3
+    subu t1, v0, t1
+    lh t0, %lo(VOICE_LAST)(t1)
+    lh t2, %lo(VOICE_LEFT)(v0)
     beqz t0, next_voice
     nop
-
 skip_sample:
-    // Get the cached volumes for each channel
-    lh t2, cached_vols + 0(t8)
-    lh t3, cached_vols + 2(t8)
-
-    // Mix the sample on the left channel
+    // Keep the original per-channel rounding and accumulation order.
     mult t0, t2
+    lh t3, %lo(VOICE_RIGHT)(v0)
     mflo t1
     sra t1, t1, 14
     beq t2, t3, same_volume
@@ -227,6 +223,15 @@ skip_sample:
 same_volume:
     b next_voice
     addu t4, t4, t1
+
+check_noise:
+    srl t0, a0, t6
+    andi t0, t0, 1
+    beqz t0, load_sample
+    nop
+    lh t0, noise_sample
+    b skip_sample
+    lh t2, %lo(VOICE_LEFT)(v0)
 
 .align 5
 write_sample: // t4: left, t5: right

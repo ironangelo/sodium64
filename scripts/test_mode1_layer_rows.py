@@ -99,6 +99,36 @@ def window_submission(elf):
             assert cpu.blob(base, 192) == expected
 
 
+            cpu.pattern()
+            cpu.regs[13:15] = [slot, slot ^ 4]
+            for i in range(3):
+                p = base + i * 64
+                cpu.write(p + 36, 0x03330000)
+                cpu.write(p + 40, 0, 2)
+                cpu.write(p + 52, 0x33000002)
+                cpu.write(p + 56, 0xb3001600)
+                cpu.write(p + 60, 0x16, 1)
+                cpu.write(p + 63, (first, 82, 224)[i], 1)
+            for offset in (36, 39, 52, 55, 56, 57, 58, 60, 64 + 16):
+                old = cpu.read(base + offset, 1)
+                cpu.write(base + offset, old ^ 1, 1)
+                cpu.execute(symbols['clip_check'])
+                assert cpu.regs[3] == 0
+                cpu.write(base + offset, old, 1)
+            cpu.execute(symbols['clip_frame'], stop=symbols['update_menu'])
+            assert cpu.blob(chart, 12) == bytes.fromhex('068081098249834640000000')
+            assert cpu.blob(base + 57, 4) == bytes([22, 0, 0, 0])
+            assert cpu.read(base + 63, 1) == 224
+            assert cpu.regs[4] == framebuffer and cpu.regs[12:15] == saved
+            cpu.pattern()
+            cpu.regs[13:15] = [slot, slot ^ 4]
+            cpu.regs[3] = 0
+            cpu.execute(symbols['clip_submit'])
+            assert cpu.blob(chart, 12) == normal
+            assert cpu.read(0xa4000e94) == symbols['rsp_mode7_text_start'] + 0x3a8
+            assert cpu.regs[4] == framebuffer and cpu.regs[12:15] == saved
+
+
 def window_fill(build):
     """Run the linked scalar overlay with synthetic DMA and check every exterior span."""
     text = CPU(load_elf(build / 'rsp_clip.elf')[0]).blob(0xa4001000, 1000)
@@ -107,6 +137,7 @@ def window_fill(build):
         c = CPU(dict(enumerate(dmem)))
         c.memory.update(enumerate(text, 0x13a8))
         c.pattern()
+        c.regs[23] = 0x16 if slot else 0x17
         c.regs[25], c.regs[29] = 0x1f94, slot
         c.write(0xbf8 + slot, 0x10040)
         c.write(0xbc8 + slot, 16)
@@ -133,7 +164,7 @@ def window_fill(build):
 
         c.cp = Transfers()
         c.execute(0x1788, stop=0x1f94, max_steps=30000)
-        assert c.cp.row == 224 and (c.regs[2], c.regs[11], c.regs[29]) == (0x46, 2, slot)
+        assert c.cp.row == 224 and (c.regs[2], c.regs[11], c.regs[29]) == (0x46, 0 if slot else 2, slot)
         assert c.read(0xe80, 2) == 0x2000
         assert commands[2] == 0x3a000000000000ff
         expected = []
@@ -144,6 +175,79 @@ def window_fill(build):
                     expected.append(0x3600000000000000 | ((right + 12) << 46) | ((y + 17) << 34)
                                     | ((left + 12) << 14) | ((y + 16) << 2))
         assert commands[4:-2] == expected
+
+
+def fixed_subtraction(elf):
+    """Check disjoint palette ownership, clamping and the fallback in both queues."""
+    memory, symbols = load_elf(elf)
+    c = CPU(memory)
+    c.write(symbols['vblank_line'], 225, 1)
+    c.write(symbols['brightness'], 16, 1)
+    c.write(symbols['hcomp_cgram_event_count'], 3, 2)
+    c.write(symbols['hcomp_cgram_event_overflow'], 0, 1)
+    for i in range(0, 2048, 8):
+        c.write(symbols['vram'] + i, 0x0800080010001000, 8)
+    colors = [(i & 31, (i * 7) & 31, (i * 13) & 31) for i in range(256)]
+    for i, (r, g, b) in enumerate(colors):
+        c.write(symbols['cgram'] + i * 2, r | g << 5 | b << 10, 2)
+
+    for slot in (0, 4):
+        src = c.read(symbols['sect_queues'] + slot)
+        dest = c.read(symbols['pal_queues'] + slot)
+        for i in (0, 64):
+            for offset in range(0, 64, 8):
+                c.write(src + i + offset, 0, 8)
+            c.write(src + i + 38, (9 << 11) | (14 << 6) | (4 << 1), 2)
+            c.write(src + i + 55, 2, 1)
+            c.write(src + i + 56, 0xb3001600)
+            c.write(src + i + 60, 0x16084070 if i == 0 else 0x160800e0)
+        saved = c.blob(src, 128)
+        for address, mask in [(src, 0), (src + 55, 16), (src + 56, 64), (src + 57, 1),
+                              (src + 58, 1), (src + 64 + 38, 1), (src + 3, 1), (src + 11, 32),
+                              (src + 66, 1), (src + 75, 1), (symbols['vblank_line'], 2), (src + 40, 1),
+                              (src + 64 + 43, 1), (src + 61, 4), (symbols['vram'] + 2046, 16),
+                              (symbols['hcomp_cgram_event_count'] + 1, 7),
+                              (symbols['hcomp_cgram_event_overflow'], 1)]:
+            memory.update(enumerate(saved, src & 0x1fffffff))
+            prev = c.read(address, 1)
+            c.write(address, prev ^ mask, 1)
+            current = bytearray(c.blob(src, 128))
+            if not mask:
+                for i in (38, 102):
+                    current[i:i+2] = bytes(2)
+            c.pattern()
+            c.regs[8], c.regs[13], c.regs[14] = 0, slot, slot ^ 4
+            c.write(symbols['section_ptr'], src + 192)
+            c.execute(symbols['skip_reset'], stop=symbols['palette_ready'])
+            assert c.blob(src, 128) == current and c.regs[13] == slot
+            for i, (r, g, b) in enumerate(colors[1:], 1):
+                if not mask and (32 <= i < 128 or i >= 192):
+                    r, g, b = max(0, r - 9), max(0, g - 14), max(0, b - 4)
+                pixel = (r << 11) | (g << 6) | (b << 1) | 1
+                assert c.read(dest + i * 8, 8) == pixel * 0x0001000100010001, (slot, address, i)
+            c.write(address, prev, 1)
+
+        # Only one page is safe. Select it via BG2SC and both scroll bits.
+        # VOFS=31 fits exactly because the renderer adds one before drawing.
+        for sc, x, y, page in [(0, 256, 287, 0), (1, 256, 31, 1),
+                               (2, 0, 255, 1), (3, 0, 256, 2), (3, 256, 287, 3)]:
+            for i in range(0, 8192, 8):
+                value = 0x1800180018001800 if i // 2048 == page else 0
+                c.write(symbols['vram'] + 8192 + i, value, 8)
+            for bad in (False, True):
+                memory.update(enumerate(saved, src & 0x1fffffff))
+                for i in (0, 64):
+                    c.write(src + i + 2, x, 2)
+                    c.write(src + i + 10, y, 2)
+                    c.write(src + i + 43, 0x10 | sc, 1)
+                    c.write(src + i + 61, 1, 1)
+                if bad:
+                    c.write(symbols['vram'] + 8192 + page * 2048, 0x0400, 2)
+                c.pattern()
+                c.regs[8], c.regs[13], c.regs[14] = 0, slot, slot ^ 4
+                c.write(symbols['section_ptr'], src + 192)
+                c.execute(symbols['skip_reset'], stop=symbols['palette_ready'])
+                assert bool(c.read(src + 38, 2)) == bad, (slot, sc, x, y, page)
 
 
 def black_main(elf):
@@ -397,6 +501,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     vcount(args.elf)
     window_submission(args.elf)
+    fixed_subtraction(args.elf)
     window_fill(args.elf.parent / 'src')
     print('black_main_cases', black_main(args.elf))
     print('producer_cases', producer(args.elf))

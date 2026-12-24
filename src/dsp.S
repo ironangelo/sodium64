@@ -334,7 +334,7 @@ brr_group_dispatch:
     jr t9
     sll s0, s0, 16
 
-    // s1/t9 retain the two half-scaled history samples; s0 owns the packed
+    // s1/t9 retain half-scaled history or its filter term. s0 owns the packed
     // nibbles. These are already decoder scratch. t2, t4/t5, t6/t8, HI/LO,
     // voice pointer and all scheduler registers keep their existing ABI.
 .macro BRR_GROUP kind
@@ -343,6 +343,13 @@ brr_group_dispatch:
 .endif
 .if \kind >= 2
     lh t9, 2(v1)
+.endif
+.if \kind == 3
+    // Seed the older history term floor(-13*q/16) = floor(3*q/16) - q.
+    sll t3, t9, 1
+    addu t3, t3, t9
+    sra t3, t3, 4
+    subu t9, t3, t9
 .endif
     // Every voice buffer is aligned8. Descend6/4/2/0 and restore its original
     // base before the observer; no fourth scratch register is borrowed.
@@ -369,32 +376,30 @@ brr_group_dispatch:
     sra t3, t9, 4
     addu t0, t0, t3
 .elseif \kind == 3
+    // Add 2*p and the older term. Compute -13*p once as 3*p - 16*p.
+    // Round the current and next terms independently, before adding.
     sll t3, s1, 1
     addu t0, t0, t3
-    sll t3, s1, 3
     addu t3, t3, s1
-    sll t7, s1, 2
-    addu t3, t3, t7
-    subu t3, zero, t3
+    sll t7, s1, 4
+    subu t3, t3, t7
+    addu t0, t0, t9
+    sra t9, t3, 4
     sra t3, t3, 6
     addu t0, t0, t3
-    subu t0, t0, t9
-    sll t3, t9, 1
-    addu t3, t3, t9
-    sra t3, t3, 4
-    addu t0, t0, t3
 .endif
-    // Preserve the exact signed16 clamp, then signed15 half-sample wrap.
+    // Wrap to signed 15 bits in the delay slot. On signed 16-bit overflow
+    // the saturated values 32767 and -32768 wrap to -1 and 0 respectively.
     sll t3, t0, 16
     sra t3, t3, 16
     beq t0, t3, .Lbrr_group_clamped\@
+    sll t7, t0, 17
     sra t7, t0, 31
-    xori t0, t7, 0x7FFF
+    nor t7, t7, zero
 .Lbrr_group_clamped\@:
-    sll t0, t0, 17
-    sra t0, t0, 17
+    sra t0, t7, 17
     sh t0, 0(v1)
-.if \kind >= 2
+.if \kind == 2
     move t9, s1
 .endif
 .if \kind >= 1

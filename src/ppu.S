@@ -2646,7 +2646,7 @@ half_install:
     li t7, 0x800
     sw t7, 0xA4300000
 no_sum_irq:
-    beqz v1, half_normal
+    beqz v1, covered_check
     move t2, v1
     lw t1, sect_queues(t5)
     lbu t0, 59(t1)
@@ -2715,4 +2715,82 @@ half_table:
 half_normal:
     j clip_frame
     nop
+
+// Mode 3 can put a 4bpp BG2 on main and an 8bpp BG1 on sub. Add only
+// on covered main pixels. No window, OBJ, direct color or mid-frame change.
+covered_check:
+    lw t1, sect_queues(t5)
+    lw t0, 56(t1) // CGADSUB, TS, TM, TSW
+    li t2, 0x02010200
+    bne t0, t2, half_normal
+    lw t0, 60(t1) // TMW, BGMODE, section flags, end line
+    li t2, 0x000340E0
+    bne t0, t2, half_normal
+    lbu t0, 55(t1)
+    bne t0, 2, half_normal
+    lhu t0, 38(t1)
+    bnez t0, half_normal
+    lhu t0, 40(t1)
+    bnez t0, half_normal
+    lbu t0, 52(t1)
+    andi t0, t0, 0xF0
+    bnez t0, half_normal
+    nop
+    lbu t0, frame_done
+    bnez t0, half_normal
+    nop
+    lbu t0, layer_set
+    bnez t0, half_normal
+    nop
+    lbu t0, vblank_line
+    bne t0, 225, half_normal
+    nop
+    lbu t0, fb_border
+    bne t0, 8, half_normal
+    nop
+    lbu t0, brightness
+    bne t0, 16, half_normal
+    nop
+    lbu t0, hcomp_cgram_event_overflow
+    bnez t0, half_normal
+    nop
+    lhu t0, hcomp_cgram_event_count
+    bne t0, 2, half_normal
+    nop
+
+    // Black can be an opaque tile color too. Mark the backdrop with a
+    // value absent from BG2's 128 converted colors. A collision rules out
+    // one distinct color, so there are at most 129 trials.
+    lw t7, pal_queues(t5)
+    ori v0, zero, 0xF83F
+    addiu a1, t7, 1024
+covered_pick:
+    move t2, t7
+covered_scan:
+    lhu t0, 0(t2)
+    addiu t2, t2, 8
+    beq t0, v0, covered_busy
+    nop
+    bne t2, a1, covered_scan
+    nop
+
+    // Reuse the full-add overlay and both tile priorities. The renderer
+    // selects tile depth from the chart and retains 8x8 tiles on both BGs.
+    sh v0, 40(t1)
+    li t0, 8
+    sb t0, 61(t1)
+    li t0, 3
+    sb t0, 57(t1)
+    sb zero, 58(t1)
+    la t7, rsp_clip_text_start
+    sw t7, 0xF40(t3)
+    lui t7, 0xFF00
+    sw t7, LAYER_CHART+140(t3)
+    li t0, 0x0949C0D8
+    li t1, 0xF00C4CFF
+    b half_table
+    move t2, zero
+covered_busy:
+    b covered_pick
+    addiu v0, v0, -2
 .popsection

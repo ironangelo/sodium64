@@ -216,6 +216,62 @@ def color_addition(elf):
                         assert cpu.read(p + 57, 2) == (0x1700 if target == add else 0x17)
 
 
+def covered_addition(elf):
+    """Only opaque BG2 colors receive BG1, even when the tile itself is black."""
+    memory, s = load_elf(elf)
+    cpu = CPU(memory)
+    cpu.allow_rcp_writes = True
+    chart = 0xa4000de8
+    ordinary = bytes.fromhex('06808109088249488346000000000000')
+    covered = bytes.fromhex('0949c0d8f00c4cff00000000ff000000')
+    settings = dict(vblank_line=225, fb_border=8, brightness=16, layer_set=0,
+                    hcomp_cgram_event_overflow=0, frame_done=0)
+    for slot in (0, 4):
+        rows = cpu.read(s['sect_queues'] + slot)
+        pal = cpu.read(s['pal_queues'] + slot)
+        cpu.write(chart + 12, 0)
+        for key, value in settings.items():
+            cpu.write(s[key], value, 1)
+        cpu.write(s['hcomp_cgram_event_count'], 2, 2)
+        for i in range(128):
+            cpu.write(pal + i*8, 1, 2)
+        # Occupy each successive choice until every color is in use.
+        for used, invalid in ((0, 59), (1, 56), (128, 63)):
+            for i in range(used):
+                cpu.write(pal + i*8, 0xf83f - i*2, 2)
+            original = cpu.blob(pal, 1024)
+            for fail in (False, True):
+                for i in range(0, 64, 8):
+                    cpu.write(rows + i, 0, 8)
+                cpu.write(rows + 55, 2, 1)
+                cpu.write(rows + 56, 0x02010200, 4)
+                cpu.write(rows + 60, 0x000340e0, 4)
+                if fail:
+                    cpu.write(rows + invalid, 1, 1)
+                before = bytearray(cpu.blob(rows, 64))
+                cpu.pattern()
+                cpu.regs[13:15] = [slot, slot ^ 4]
+                saved = cpu.regs[12:15]
+                cpu.execute(s['half_screen'])
+                assert cpu.regs[3] == 0 and cpu.blob(rows, 64) == before
+                cpu.regs[4] = 0x1234
+                cpu.memory_writes.clear()
+                cpu.execute(s['half_install'], stop=s['update_menu'])
+                assert cpu.regs[12:15] == saved and cpu.regs[4] == 0x1234
+                assert cpu.blob(pal, 1024) == original
+                assert cpu.blob(chart, 16) == (ordinary if fail else covered)
+                if fail:
+                    assert (0x4300000, 4, 0x800) in cpu.memory_writes
+                else:
+                    assert cpu.read(0xa4000f40) == s['rsp_clip_text_start']
+                    marker = cpu.read(rows + 40, 2)
+                    assert marker & 1 and marker not in {cpu.read(pal + i*8, 2) for i in range(128)}
+                    before[40:42] = marker.to_bytes(2, 'big')
+                    before[57:59] = bytes([3, 0])
+                    before[61] = 8
+                assert cpu.blob(rows, 64) == before
+
+
 def window_fill(build, blended=False):
     """Run the linked scalar overlay with synthetic DMA and check every exterior span."""
     text = CPU(load_elf(build / 'rsp_clip.elf')[0]).blob(0xa4001000, 1000)
@@ -633,6 +689,7 @@ if __name__ == '__main__':
     vcount(args.elf)
     window_submission(args.elf)
     color_addition(args.elf)
+    covered_addition(args.elf)
     blank_tail(args.elf)
     fixed_subtraction(args.elf)
     window_fill(args.elf.parent / 'src')

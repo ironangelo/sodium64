@@ -1,7 +1,7 @@
 #include <rsp.inc>
 #include "defines.h"
 
-// Mode 1 has already loaded the regular BG renderer. For this frame only,
+// The current section has already loaded the regular BG renderer. For this frame only,
 // its secondary overlay request loads this code at the same entry point.
 // TILE_TABLE is free between the last object and the high BG3 pass.
 .data
@@ -174,6 +174,13 @@ sum_sync:
     lqv $v15, 0, -0xD0, zero
     // Invalidate both overwritten BG cache tags, including the unused BG4.
     sw zero, CACHE_BASES+4
+    // In full addition the backdrop participates. Otherwise MAIN_COLOR
+    // holds the distinct uncovered value selected from outside the TLUT.
+    lbu t8, CGADSUB
+    lhu t0, MAIN_COLOR
+    andi t8, t8, 0x20
+    mtc2 t0, $v16, 0
+    vor $v17, $v31, $v15, 15
     vadd $v00, $v31, $v31, 0
 sum_drain:
     mfc0 t0, COP0_DP_STATUS
@@ -246,7 +253,17 @@ sum_pixels:
     vor $v10, $v10, $v15, 15
     vor $v04, $v04, $v02, 0
     vor $v12, $v12, $v10, 0
+    bnez t8, sum_store
     addiu t6, t6, 32
+    // Match RGB independently of coverage bit zero in the RDP output.
+    // Only uncovered lanes return opaque black, including across blocks.
+    vor $v06, $v00, $v15, 15
+    vor $v07, $v08, $v15, 15
+    veq $v18, $v06, $v16, 8
+    vmrg $v04, $v17, $v04, 0
+    veq $v18, $v07, $v16, 8
+    vmrg $v12, $v17, $v12, 0
+sum_store:
     sqv $v04, 0, -32, t6
     bne t6, t5, sum_pixels
     sqv $v12, 0, -16, t6

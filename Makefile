@@ -28,6 +28,10 @@ endif
 SFILES := $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.S))
 HFILES := $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.h))
 OFILES := $(patsubst %.S,$(BUILD_DIR)/%.o,$(SFILES))
+# Link the 8-byte-aligned overlay into padding before page-aligned SRAM.
+CLIP_OBJ := $(BUILD_DIR)/src/rsp_clip.o
+MEM_OBJ := $(BUILD_DIR)/src/memory.o
+OFILES := $(subst $(MEM_OBJ),$(CLIP_OBJ) $(MEM_OBJ),$(filter-out $(CLIP_OBJ),$(OFILES)))
 ifeq ($(REMOTE),1)
 OFILES += $(BUILD_DIR)/src/remote_control_c.o
 endif
@@ -113,7 +117,6 @@ COMMA := ,
 # Assembly rule. We use .S for both RSP and MIPS assembly code, and we differentiate
 # using the prefix of the filename: if it starts with "rsp", it is RSP ucode, otherwise
 # it's a standard MIPS assembly file.
-# Keep the read-only window overlay before the data alignment boundary.
 $(BUILD_DIR)/src/rsp_clip.o: Makefile
 $(BUILD_DIR)/%.o: %.S
 	@mkdir -p $(dir $@)
@@ -143,9 +146,6 @@ $(BUILD_DIR)/%.o: %.S
 				--rename-section .text=.data $$DATASECTION.bin $$DATASECTION.o; \
 		$(N64_SIZE) -G $$BINARY; \
 		$(N64_LD) -relocatable $$TEXTSECTION.o $$DATASECTION.o -o $@; \
-		if [ "$$FILENAME" = rsp_clip ]; then \
-			$(N64_OBJCOPY) --rename-section .data=keep.rodata.clip,alloc,load,readonly,data,contents $@; \
-		fi; \
 		rm $$TEXTSECTION.bin $$DATASECTION.bin $$TEXTSECTION.o $$DATASECTION.o; \
 	else \
 		echo "    [AS] $<"; \

@@ -135,7 +135,33 @@ mode7_mask: .word 0x0003FFFF
 .byte 0:(OVERLAY_MAIN_SRC - PRIO_CHECKS)
 overlay_main_src: .word 0
 overlay_mode7_src: .word 0
-.byte 0:(VEC_DATA - (OVERLAY_MODE7_SRC + 4))
+// Two immutable batches after the CGRAM write scratch at EB0..EB7.
+.byte 0:(0xEB8 - (OVERLAY_MODE7_SRC + 4))
+half_begin:
+    .dword 0x2700000000000000
+    .dword 0x3800000000000080
+    .dword 0x2F0088FF04404041
+half_end:
+    .dword 0x2700000000000000
+    .dword 0x3800000000000000
+    .dword 0x2F0088FF00040001
+// BG3/4 cache storage is dead until the auxiliary screen has been consumed.
+    .dword 0x2700000000000000
+    .word 0x3F100117, TILE_CACHE_BG + 0x20000 - 280*16
+    .dword 0x2D030040004303C0
+    .dword 0x3A000000000000FF
+    .dword 0x3C080E10001D86C3
+    .dword 0x364303C000030040
+    .dword 0x2700000000000000
+    .dword 0x3C080E10001C8241
+    .dword 0x2800000000000000
+    .hword 0xF83E,0x07C0,0x0040,0x0800,0xF800,0,0,1
+    .word 0
+    .word 0
+    .dword 0x2700000000000000
+    .word 0x3F100117,0
+    .dword 0x2900000000000000
+.byte 0:(VEC_DATA - 0xF60)
 
 vec_data:
     // Constants that are always kept in vector registers
@@ -302,8 +328,7 @@ cache_object:
 
     // Skip the object if it doesn't occupy any visible scanlines
     add t4, s8, s1
-    sle t5, t4, zero
-    bnez t5, cache_next
+    blez t4, cache_next
 
     // Get the object's X-coordinate, wrapped past pixel 256
     srl t5, t1, 16
@@ -466,7 +491,12 @@ fill_backdrop:
 
     // Reset the background priority status
     sw zero, PRIO_CHECKS + 0
-    sw zero, PRIO_CHECKS + 4
+    // The CPU only sets this seed after proving that every visible
+    // BG3-low tile is transparent. Skip its empty pass and still visit
+    // BG3-high. The ordinary chart leaves both priority flags clear.
+    lw t0, LAYER_CHART + 140
+    sll t0, t0, 16
+    sw t0, PRIO_CHECKS + 4
 
     // Create a layer mask based on main and sub masks, with shared layers on top
     // As a workaround for lack of blending, the order of the screens can be swapped
@@ -884,6 +914,8 @@ draw_mode7_entry:
 
 
 draw_obj:
+    slti t1, t0, -124
+    beqz t1, send_half_mode
     // Skip the layer if objects are disabled
     // TODO: implement windows for objects
     andi t1, s7, 0x10
@@ -1320,38 +1352,44 @@ color_window_first_upper:
     sb a1, 0(a0)
     sb t3, 1(a0)
     addi a0, a0, 2
+    move t1, t3
     li a1, 2
     beq t8, a1, color_window_tail
     addi a1, t4, -1
     sb a1, 0(a0)
     sb t7, 1(a0)
     addi a0, a0, 2
+    b color_window_tail
     move t1, t7
 
+send_half_mode:
+    // 24-byte immutable batches or the final saturated sum token.
+    addiu a0, t0, 0xF28
+    addiu ra, zero, %lo(next_layer)
+    slti t1, t0, -1
+    bnez t1, rdp_send
+    addiu a1, a0, 24
+    lw a1, 0xF40
+    li a0, 0x13A8
+    jal dma_read
+    li a2, 0x3E7
+    b draw_bg
+    addiu t9, zero, %lo(overlay_load_main)
+
 color_window_tail:
-    // t1 is the final true upper bound for count1/2; select U2 when needed.
-    li a1, 1
-    beq t8, a1, color_window_tail_ready
-    nop
-    li a1, 2
-    bne t8, a1, color_window_tail_ready
-    nop
-    move t1, t3
 color_window_tail_ready:
     li a1, 255
     beq t1, a1, color_window_finish
     nop
-    sb a1, 0(a0)
     b color_window_finish
-    nop
+    sb a1, 0(a0)
 
 color_window_all:
     lhu s0, SUB_COLOR
     lhu s1, MAIN_COLOR
     li t0, 255
-    sb t0, WIN_BOUNDS + 0
     b color_window_finish
-    nop
+    sb t0, WIN_BOUNDS + 0
 
 color_window_none:
     lhu s0, MAIN_COLOR
@@ -1394,7 +1432,6 @@ calc_window_spans: // a0: selector, a1: logic, a2: 0=!selected / 1=selected
     xor t1, a0, a2
     xori t1, t1, 3
     bnez t1, window_general
-    nop
     lbu t2, WHX + 0
     lbu t3, WHX + 1
     sltu t4, t3, t2
@@ -1462,14 +1499,10 @@ window_selected_done:
     xor t4, t4, t8
 
     // Find the next transition coordinate > current start, using 256 as end.
-    li t1, 256
-
     lbu t8, WHX + 0
     sltu t2, t0, t8
     beqz t2, window_next_w1r
-    sltu t2, t8, t1
-    beqz t2, window_next_w1r
-    nop
+    li t1, 256
     move t1, t8
 window_next_w1r:
     lbu t8, WHX + 1
@@ -1520,10 +1553,8 @@ window_new_span:
 
 window_advance:
     li t8, 256
-    beq t1, t8, window_spans_done
+    bne t1, t8, window_span_loop
     move t0, t1
-    b window_span_loop
-    nop
 
 window_spans_done:
     jr ra

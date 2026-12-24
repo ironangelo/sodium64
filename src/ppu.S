@@ -686,8 +686,10 @@ dirty_loop:
     bnez t2, dirty_loop
     addi t1, t1, 8
 
-    // Ensure cached VRAM is written back to memory
-    la t0, vram
+    // Inspect this frame before writeback. Return the VRAM base in t0
+    // and carry the verified range in v1 across the flush and HALT wait.
+    jal half_screen
+    nop
     add t1, t0, 0xFFE0
 vram_loop:
     cache 0x19, 0x00(t0)
@@ -704,7 +706,7 @@ rsp_wait:
 
     // Update the software-rendered UI
     lw a0, DMEM(FRAMEBUFFER)(t6)
-    j clip_frame
+    j half_install
     nop
 
 menu_return:
@@ -2104,6 +2106,8 @@ clip_masked:
 clip_common:
     lhu t0, 40(t1)
     bnez t0, clip_done
+    li t7, 3
+clip_rules:
     lbu t0, 62(t1)
     bne t0, 0x40, clip_done
     lhu t0, 4(t1)
@@ -2127,8 +2131,9 @@ clip_common:
     // There is an extra marker for the open descriptor. An additional
     // palette event will put the final row before the expected bound.
     addiu t0, t0, -1
-    addiu t3, t0, -3
-    sltiu t3, t3, 223
+    sltu t3, t0, t7
+    bnez t3, clip_done
+    sltiu t3, t0, 226
     beqz t3, clip_done
     sll t0, t0, 6
     // The producer writes aligned descriptors through KSEG1. Compare
@@ -2468,5 +2473,246 @@ submitted_height:
     move t2, t3
 1:
     jr ra
+    nop
+.popsection
+
+.pushsection keep.text.half_screen, "ax", @progbits
+// Only loads from this CPU's current submission. Return zero for the
+// ordinary path, or the verified descriptor byte count in v1.
+half_screen:
+    lbu t0, frame_done
+    bnez t0, half_skip
+    nop
+    lw t1, sect_queues(t5)
+    lbu t0, 55(t1)
+    bne t0, 0x82, half_skip
+    nop
+    // Only uniform Mode 1 runs. Main BG2, OBJ and the backdrop
+    // blend with BG1. BG3-high is exempt. No extra object sizes.
+    lbu t0, 50(t1)
+    andi t0, t0, 0xe0
+    bnez t0, half_skip
+    lw t0, 56(t1)
+    lhu t7, 60(t1)
+    bne t7, 0x1608, half_plain
+    lui t2, 0x7201
+    ori t2, t2, 0x1601
+    bne t0, t2, half_skip
+    lw t0, 36(t1)
+    lui t2, 0x0333
+    bne t0, t2, half_skip
+    lw t0, 52(t1)
+    li t2, 0x33000082
+    bne t0, t2, half_skip
+    nop
+    b half_uniform
+    nop
+half_plain:
+    bne t7, 8, half_skip
+    lui t2, 0x4000
+    or t0, t0, t2
+    li t2, 0x72011600
+    bne t0, t2, half_skip
+    lw t0, 36(t1)
+    bnez t0, half_skip
+    lw t0, 52(t1)
+    bne t0, 0x82, half_skip
+    nop
+half_uniform:
+    // Reuse the visible-row proof. BG3 scroll is zero and TM is
+    // 0x16, so the high-only test (which needs v0) is never entered.
+    move v0, ra
+    move v1, zero
+    jal clip_rules
+    li t7, 2
+    move ra, v0
+    beqz v1, half_skip
+    move t2, v1
+
+half_objects:
+    // Low OBJ palettes bypass SNES color math. Only accept an 8/16 OBJ
+    // set when every low-palette sprite is wholly outside the picture.
+    lw t3, oam_queues(t5)
+    // OAM was also written uncached. Invalidate each aligned line
+    // before its first read so four sprites share a single fill.
+    sync
+    lui t0, 0x2000
+    xor t3, t3, t0
+    addiu a0, t3, 512
+half_obj_line:
+    cache 0x11, 0(t3)
+half_obj:
+    lw t0, 0(t3)
+    addiu t3, t3, 4
+    andi t7, t0, 0x0800
+    bnez t7, half_obj_next
+    srl t0, t0, 24
+    addiu t0, t0, -224
+    sltiu t0, t0, 17
+    beqz t0, half_skip
+    nop
+half_obj_next:
+    andi t0, t3, 15
+    bnez t0, half_obj
+    nop
+    bne t3, a0, half_obj_line
+    nop
+
+    // BG3 high is emitted after blending. Low cells must point to the
+    // same transparent 2bpp character in the 32 by 29 visible tile area.
+    lbu t0, 44(t1)
+    andi t0, t0, 0x7c
+    sll t0, t0, 9
+    la t3, vram
+    addu t3, t3, t0
+    addiu a0, t3, 1856
+    // Once a low-priority character is known, eight matching character
+    // indices cannot invalidate it, regardless of priority or palette.
+    // Mixed blocks and the first low character use the scalar check.
+    li v0, -1
+    dli v1, 0x03ff03ff03ff03ff
+half_block:
+    bltz v0, half_cell
+    ld t0, 0(t3)
+    ld t7, 8(t3)
+    xor t0, t0, v0
+    xor t7, t7, v0
+    or t0, t0, t7
+    and t0, t0, v1
+    bnez t0, half_cell
+    nop
+    addiu t3, t3, 16
+    bne t3, a0, half_block
+    nop
+    b half_pattern
+    nop
+half_cell:
+    lhu t0, 0(t3)
+    addiu t3, t3, 2
+    andi t7, t0, 0x2000
+    bnez t7, half_next
+    andi t0, t0, 1023
+    bltz v0, half_first
+    andi t7, v0, 1023
+    bne t0, t7, half_skip
+    nop
+half_next:
+    andi t0, t3, 15
+    bnez t0, half_cell
+    nop
+    bne t3, a0, half_block
+    nop
+half_pattern:
+    bltz v0, half_confirmed
+    lhu t0, 16(t1)
+    andi v0, v0, 1023
+    andi t0, t0, 0x700
+    sll t0, t0, 5
+    sll v0, v0, 4
+    addu t0, t0, v0
+    andi t0, t0, 0xffff
+    la t3, vram
+    addu t3, t3, t0
+    ld t0, 0(t3)
+    ld t7, 8(t3)
+    or t0, t0, t7
+    bnez t0, half_skip
+    nop
+half_confirmed:
+    b half_finish
+    move v1, t2
+half_skip:
+    move v1, zero
+half_finish:
+    la t0, vram
+    jr ra
+    nop
+half_first:
+    // Broadcast all ten bits, including character 1023. The sign stays clear.
+    sll v0, t0, 16
+    or v0, v0, t0
+    dsll32 t7, v0, 0
+    b half_next
+    or v0, v0, t7
+
+// Never touch the hardware or rewrite descriptors until SP_STATUS.HALT.
+half_install:
+    lui t3, 0xa400
+    lw t0, LAYER_CHART+140(t3) // Only the sum issues a DP full sync
+    beqz t0, no_sum_irq
+    nop
+    sw zero, LAYER_CHART+140(t3)
+    bgez t0, no_sum_irq
+    li t7, 0x800
+    sw t7, 0xA4300000
+no_sum_irq:
+    beqz v1, half_normal
+    move t2, v1
+    lw t1, sect_queues(t5)
+    lbu t0, 59(t1)
+    bnez t0, half_clip
+    lbu t0, 63(t1)
+    // With no window, only an OAM record followed by one span.
+    bnez t0, half_normal
+    lbu t0, 56(t1)
+    bne t2, 2*SECTION_SIZE, half_normal
+    li t7, 0x17
+    bne t0, 0x32, half_both
+    li t0, 0x60
+    sb t0, 62(t1)
+    // Full addition uses the first screen group and the auxiliary pass.
+    sb t7, 57(t1)
+    sb zero, 58(t1)
+    sb t7, SECTION_SIZE+57(t1)
+    b half_full
+    sb zero, SECTION_SIZE+58(t1)
+half_both:
+    sb zero, 57(t1)
+    sb t7, 58(t1)
+    sb zero, SECTION_SIZE+57(t1)
+    sb t7, SECTION_SIZE+58(t1)
+    li t7, 0x2000
+    b half_begin_table
+    nop
+half_clip:
+    // Draw a single stack including BG3-high. A final W1 pass blacks
+    // out the common exterior. Its token precedes the normal sentinel.
+    sw t2, CLIP_BYTES(t3)
+    sw t0, CLIP_FIRST_END(t3)
+    la t7, rsp_clip_text_start
+    sw t7, OVERLAY_MODE7_SRC(t3)
+    li t0, 0x17
+    sb t0, 57(t1)
+    sb zero, 58(t1)
+    sb zero, 59(t1)
+    sb zero, 60(t1)
+    li t0, 224
+    sb t0, 63(t1)
+    li t7, 0x40002000 // W1 token, end of list, transparent BG3-low
+    b half_begin_table
+    nop
+half_full:
+    li t0, 0x06808109
+    la t7, rsp_clip_text_start
+    sw t7, 0xF40(t3)
+    li t7, 0xFF002000 // Saturated sum, end of list, transparent BG3-low
+    sw t7, LAYER_CHART+140(t3)
+    li t1, 0x824983C0
+    li t2, 0xD8F00848
+    b half_table
+    nop
+half_begin_table:
+    // The last halfword seeds BG3 priority after the terminator.
+    li t0, 0x06808109
+    sw t7, LAYER_CHART+140(t3)
+    li t1, 0x82498390
+    li t2, 0x0848a846
+half_table:
+    sw t0, LAYER_CHART+128(t3)
+    sw t1, LAYER_CHART+132(t3)
+    j update_menu
+    sw t2, LAYER_CHART+136(t3)
+half_normal:
+    j clip_frame
     nop
 .popsection

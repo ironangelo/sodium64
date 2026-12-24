@@ -634,7 +634,7 @@ skip_reset:
 
     // Use the completed queue to select the palette conversion.
     lw v1, pal_queues(t5)
-    jal fixed_subtract
+    jal prepare_palette
     addi v1, v1, 0x7F8
     li t6, 0x1FE
 
@@ -726,7 +726,8 @@ menu_return:
     // Update/reset values for the next frame
     lbu t0, layer_set
     lbu t1, fb_border
-    lhu t2, cur_line
+    jal submitted_height
+    nop
     lw t3, sect_queues(t5)
     lw t7, oam_queues(t5)
     srl t0, t0, 2
@@ -2262,6 +2263,17 @@ clip_chart:
 // Return for normal conversion, or write once and jump to palette_ready.
 .pushsection keep.text.fixed_subtract, "ax", @progbits
 .align 3
+// A late forced blank submits the frame before VBlank. The final
+// make_section already opened the blank descriptor and emitted its
+// palette marker. Close that descriptor so the RSP clears the tail
+// instead of showing stale rows from the last use of the framebuffer.
+prepare_palette:
+    lbu t0, frame_done
+    beqz t0, fixed_subtract
+    nop
+    lbu t0, vblank_line
+    addiu t0, t0, -1
+    sb t0, -1(a0)
 fixed_subtract:
     lbu t0, brightness
     bne t0, 16, fixed_return
@@ -2439,6 +2451,22 @@ fixed_pack:
 fixed_done:
     lbu t0, brightness
 fixed_return:
+    jr ra
+    nop
+
+// Normal submissions end at cur_line. Extend early ones to the
+// visible limit, keeping the original end if SETINI shortened it.
+submitted_height:
+    lhu t2, cur_line
+    lbu t3, frame_done
+    beqz t3, 1f
+    nop
+    lbu t3, vblank_line
+    sltu t7, t2, t3
+    beqz t7, 1f
+    nop
+    move t2, t3
+1:
     jr ra
     nop
 .popsection

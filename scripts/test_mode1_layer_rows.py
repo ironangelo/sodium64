@@ -177,6 +177,47 @@ def window_fill(build):
         assert commands[4:-2] == expected
 
 
+def blank_tail(elf):
+    """Early INIDISP already has a blank marker. Finish it at the visible bound."""
+    memory, symbols = load_elf(elf)
+    c = CPU(memory)
+    for slot in (0, 4):
+        addr = c.read(symbols['sect_queues'] + slot)
+        events = c.read(symbols['hcomp_cgram_event_queues'] + slot)
+        for height in (225, 240):
+            for line in (211, 216, height - 1, height):
+                early = line < height
+                for i in range(0, 192, 8):
+                    c.write(addr + i, 0, 8)
+                c.write(symbols['queue_id'], slot, 1)
+                c.write(symbols['section_ptr'], addr + 64)
+                c.write(symbols['hcomp_cgram_event_ptr'], events + 4)
+                c.write(symbols['hcomp_cgram_event_count'], 1, 2)
+                c.write(symbols['cur_line'], line, 2)
+                c.write(symbols['vblank_line'], height, 1)
+                for var in ('stat_flags', 'frame_done', 'skipped_set', 'hvbjoy', 'split_line'):
+                    c.write(symbols[var], 0, 1)
+                c.pattern()
+                c.regs[5] = 0x80
+                c.execute(symbols['write_inidisp' if early else 'rsp_frame'],
+                          stop=symbols['palette_ready'])
+                assert c.read(addr + 63, 1) == line - 1
+                assert c.read(addr + 126, 1) == (128 if early else 0)
+                assert c.read(addr + 127, 1) == (height - 1 if early else 0)
+                assert c.read(symbols['hcomp_cgram_event_count'], 2) == 2
+                assert c.read(events + 4) & 0x8000 and not any(c.blob(addr + 128, 64))
+                c.pattern()
+                saved = c.regs[12:15]
+                c.execute(symbols['submitted_height'])
+                assert c.regs[10] == height and c.regs[12:15] == saved
+    c.write(symbols['frame_done'], 128, 1)
+    c.write(symbols['cur_line'], 230, 2)
+    c.write(symbols['vblank_line'], 225, 1)
+    c.pattern()
+    c.execute(symbols['submitted_height'])
+    assert c.regs[10] == 230
+
+
 def fixed_subtraction(elf):
     """Check disjoint palette ownership, clamping and the fallback in both queues."""
     memory, symbols = load_elf(elf)
@@ -501,6 +542,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     vcount(args.elf)
     window_submission(args.elf)
+    blank_tail(args.elf)
     fixed_subtraction(args.elf)
     window_fill(args.elf.parent / 'src')
     print('black_main_cases', black_main(args.elf))

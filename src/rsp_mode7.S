@@ -1591,7 +1591,7 @@ overlay_load_mode7:
     jal dma_read
     li a2, 0x3E7
     b draw_mode7_entry
-    nop
+    addiu t9, zero, %lo(overlay_load_main) // W1 returns here. Mode 7 defines t9 before use.
 
 overlay_load_main:
     lw a1, OVERLAY_MAIN_SRC

@@ -113,6 +113,8 @@ COMMA := ,
 # Assembly rule. We use .S for both RSP and MIPS assembly code, and we differentiate
 # using the prefix of the filename: if it starts with "rsp", it is RSP ucode, otherwise
 # it's a standard MIPS assembly file.
+# Keep the read-only window overlay before the data alignment boundary.
+$(BUILD_DIR)/src/rsp_clip.o: Makefile
 $(BUILD_DIR)/%.o: %.S
 	@mkdir -p $(dir $@)
 	set -e; \
@@ -141,6 +143,9 @@ $(BUILD_DIR)/%.o: %.S
 				--rename-section .text=.data $$DATASECTION.bin $$DATASECTION.o; \
 		$(N64_SIZE) -G $$BINARY; \
 		$(N64_LD) -relocatable $$TEXTSECTION.o $$DATASECTION.o -o $@; \
+		if [ "$$FILENAME" = rsp_clip ]; then \
+			$(N64_OBJCOPY) --rename-section .data=keep.rodata.clip,alloc,load,readonly,data,contents $@; \
+		fi; \
 		rm $$TEXTSECTION.bin $$DATASECTION.bin $$TEXTSECTION.o $$DATASECTION.o; \
 	else \
 		echo "    [AS] $<"; \

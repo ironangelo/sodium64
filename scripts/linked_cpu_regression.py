@@ -177,6 +177,9 @@ class CPU:
             elif op in (2, 3):
                 if op == 3: r[31] = sx32(pc + 8)
                 target = ((pc + 4) & 0xF0000000) | ((word & 0x3FFFFFF) << 2)
+            elif op == 1 and rs == 0 and rt == 17:  # BAL
+                r[31] = pc + 8
+                target = pc + 4 + (offset << 2)
             elif op == 1:
                 assert rt in (0, 1), ('unhandled REGIMM', hex(pc), hex(word))
                 if (signed(r[rs]) < 0) == (rt == 0): target = pc + 4 + (offset << 2)

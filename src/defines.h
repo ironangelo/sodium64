@@ -239,6 +239,9 @@
 #define HCOMP_CGRAM_EVENT_CURSOR 0xEA0
 #define HCOMP_CGRAM_PAIR_SCRATCH 0xEA8
 #define HCOMP_CGRAM_WRITE_SCRATCH 0xEB0
+// Private renderer parameters in the reserved gap below the vectors.
+#define CLIP_BYTES 0xF44
+#define CLIP_FIRST_END 0xF48
 #define VEC_DATA 0xF70
 
 // Macros that convert addresses between cached and uncached

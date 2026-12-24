@@ -30,6 +30,122 @@ def vcount(elf):
             assert len(cpu.memory_writes) == int(active)
 
 
+def window_submission(elf):
+    """Prove queue ownership and reject non-uniform windows before the RSP sees them."""
+    memory, symbols = load_elf(elf)
+    cpu = CPU(memory)
+    cpu.allow_rcp_writes = True
+    chart = 0xa4000de8
+    normal = bytes.fromhex('068081090882494883460000')
+    clipped = bytes.fromhex('094980810882488340000000')
+    palette = symbols['hcomp_cgram_event_count']
+    cpu.write(symbols['vblank_line'], 225, 1)
+    cpu.write(symbols['fb_border'], 8, 1)
+    cpu.write(symbols['layer_set'], 0, 1)
+    cpu.write(symbols['hcomp_cgram_event_overflow'], 0, 1)
+    cpu.write(palette, 4, 2)
+    for i in range(0, 29 * 64, 8):
+        cpu.write(symbols['vram'] + i, 0x2000200020002000, 8)
+
+    for slot in (0, 4):
+        base = cpu.read(symbols['sect_queues'] + slot)
+        for first in (0, 20):
+            for i, end in enumerate((first, 82, 224)):
+                p = base + 64 * i
+                for offset in range(0, 64, 8):
+                    cpu.write(p + offset, 0, 8)
+                cpu.write(p + 36, 0x00331086)
+                cpu.write(p + 46, 0x42fa if i else 0xff00, 2)
+                cpu.write(p + 52, 0x23000012)
+                cpu.write(p + 56, 0x20021502)
+                cpu.write(p + 60, 0x15080000 | (0 if i else 0x4000) | end)
+            original = cpu.blob(base, 192)
+            expected = bytearray(original)
+            expected[38:42] = b'\0\0\x10\x86'
+            expected[57:61] = bytes([23, 0, 0, 0])
+            expected[63] = 224
+            cpu.pattern()
+            cpu.regs[13:15] = [slot, slot ^ 4]
+            framebuffer = cpu.regs[4]
+            saved = cpu.regs[12:15]
+            cpu.memory_writes.clear()
+            cpu.cache_ops.clear()
+            cpu.execute(symbols['clip_check'])
+            assert base & 15 == 0 and base >> 29 == 5
+            assert cpu.cache_ops == [(0x11, (base ^ 0x20000000) + off) for off in range(0, 192, 16)]
+            assert cpu.regs[3] == 192 and not cpu.memory_writes
+            cpu.execute(symbols['clip_submit'])
+            assert cpu.regs[12:15] == saved
+            assert cpu.read(0xa4000e94) == symbols['rsp_clip_text_start']
+            assert cpu.read(0xa4000f44) == 192 and cpu.read(0xa4000f48) == first
+            assert cpu.blob(chart, 12) == clipped
+            assert cpu.blob(base, 192) == expected
+            memory.update(enumerate(original, base & 0x1fffffff))
+            for address in (base + 2, base + 52, base + 57, base + 61, base + 62,
+                            base + 64 + 62, base + 191, symbols['vram'] + 1854,
+                            symbols['layer_set'], symbols['hcomp_cgram_event_overflow'], palette + 1):
+                old = cpu.read(address, 1)
+                cpu.write(address, old ^ (32 if address == symbols['vram'] + 1854 else 1), 1)
+                cpu.memory_writes.clear()
+                cpu.execute(symbols['clip_check'])
+                assert not cpu.memory_writes and not cpu.regs[3], hex(address)
+                cpu.execute(symbols['clip_submit'])
+                assert cpu.read(0xa4000e94) == symbols['rsp_mode7_text_start'] + 0x3a8
+                assert cpu.blob(chart, 12) == normal and cpu.regs[12:15] == saved
+                cpu.write(address, old, 1)
+            assert cpu.blob(base, 192) == original
+            cpu.execute(symbols['clip_frame'], stop=symbols['update_menu'])
+            assert cpu.regs[4] == framebuffer and cpu.regs[12:15] == saved
+            assert cpu.blob(base, 192) == expected
+
+
+def window_fill(build):
+    """Run the linked scalar overlay with synthetic DMA and check every exterior span."""
+    text = CPU(load_elf(build / 'rsp_clip.elf')[0]).blob(0xa4001000, 1000)
+    for bank, slot in (('rsp_main', 0), ('rsp_mode7', 4)):
+        dmem = CPU(load_elf(build / (bank + '.elf'))[0]).blob(0xa4000000, 4096)
+        c = CPU(dict(enumerate(dmem)))
+        c.memory.update(enumerate(text, 0x13a8))
+        c.pattern()
+        c.regs[25], c.regs[29] = 0x1f94, slot
+        c.write(0xbf8 + slot, 0x10040)
+        c.write(0xbc8 + slot, 16)
+        c.write(0xf48, int(not slot))
+        c.write(0xf44, (224 + int(bool(slot))) * 64)
+        bounds = [(255, 0), (0, 255), (0, 0), (255, 255), (4, 213), (111, 111)]
+        commands = []
+
+        class Transfers(dict):
+            row = 0
+
+            def __setitem__(self, reg, value):
+                super().__setitem__(reg, value)
+                if reg == 2:
+                    assert self[0] == 0x3c0 and value == 63
+                    assert self[1] == 0x10000 + (self.row + int(bool(slot))) * 64
+                    a, b = bounds[self.row % len(bounds)]
+                    self.row += 1
+                    c.memory[0x3ee], c.memory[0x3ef] = a, b
+                    c.memory[0x3ff] = 224 if self.row == 1 and not slot else self.row
+                if reg == 9:
+                    assert self[8] == 64 and 64 < value <= 0x3c0 and value % 8 == 0
+                    commands.extend(c.read(i, 8) for i in range(64, value, 8))
+
+        c.cp = Transfers()
+        c.execute(0x1788, stop=0x1f94, max_steps=30000)
+        assert c.cp.row == 224 and (c.regs[2], c.regs[11], c.regs[29]) == (0x46, 2, slot)
+        assert c.read(0xe80, 2) == 0x2000
+        assert commands[2] == 0x3a000000000000ff
+        expected = []
+        for y in range(224):
+            a, b = bounds[y % len(bounds)]
+            for left, right in ([(0, 256)] if a > b else [(0, a), (b + 1, 256)]):
+                if left != right:
+                    expected.append(0x3600000000000000 | ((right + 12) << 46) | ((y + 17) << 34)
+                                    | ((left + 12) << 14) | ((y + 16) << 2))
+        assert commands[4:-2] == expected
+
+
 def black_main(elf):
     """Only the submitted TM byte may change, with full addition proven."""
     memory, symbols = load_elf(elf)
@@ -280,6 +396,8 @@ if __name__ == '__main__':
     parser.add_argument('elf', type=Path)
     args = parser.parse_args()
     vcount(args.elf)
+    window_submission(args.elf)
+    window_fill(args.elf.parent / 'src')
     print('black_main_cases', black_main(args.elf))
     print('producer_cases', producer(args.elf))
     for bank in ('rsp_main', 'rsp_mode7'):

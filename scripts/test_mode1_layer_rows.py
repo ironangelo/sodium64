@@ -30,6 +30,66 @@ def vcount(elf):
             assert len(cpu.memory_writes) == int(active)
 
 
+def black_main(elf):
+    """Only the submitted TM byte may change, with full addition proven."""
+    memory, symbols = load_elf(elf)
+    cpu = CPU(memory)
+    cases = 0
+    for slot in (0, 4):
+        base = cpu.read(symbols['sect_queues'] + slot)
+        obj = cpu.read(symbols['oam_queues'] + slot)
+        last = base + 2 * 64
+        # A zero-height OAM descriptor, an upper strip, then a lower strip.
+        cpu.write(base + 62, 0x4000, 2)
+        cpu.write(base + 64 + 63, 80, 1)
+        cpu.write(last + 63, 224, 1)
+        cpu.write(last + 61, 1, 1)
+        cpu.write(last + 55, 2, 1)
+        cpu.write(last + 56, 0x21021300)
+        cpu.write(last + 42, 0x7c, 1)
+        cpu.write(last + 16, 3, 2)
+        cpu.write(symbols['section_ptr'], last + 128)
+        cpu.write(symbols['oam_ptr'], obj + 544)
+        cpu.write(symbols['vblank_line'], 225, 1)
+        cpu.write(symbols['layer_set'], 0, 1)
+        # Color in palette zero is allowed only through the empty tile.
+        cpu.write(symbols['cgram'] + 2, 31, 2)
+        cpu.write(symbols['vram'] + 0xf800, 0x0401, 2)
+        for i in range(128):
+            cpu.write(obj + 4 * i, 0x10003000)
+
+        def run(accept, address, value, size=1):
+            nonlocal cases
+            previous = cpu.read(address, size)
+            cpu.write(address, value, size)
+            cpu.pattern()
+            cpu.regs[13] = slot
+            saved = cpu.regs.copy()
+            cpu.memory_writes.clear()
+            cpu.execute(symbols['fold_black_main'], max_steps=15000)
+            changes = [((last + 58) & 0x1fffffff, 1, 0x12)] if accept else []
+            assert cpu.memory_writes == changes, (slot, hex(address), value)
+            assert cpu.regs[12:15] == saved[12:15]
+            cpu.write(last + 58, 0x13, 1)
+            cpu.write(address, previous, size)
+            cases += 1
+
+        for y in (0, 223, 224, 240, 241, 255):
+            run(224 <= y <= 240, obj + 508, y << 24, 4)
+        run(True, symbols['vram'] + 0xfffe, 0xffff, 2)
+        run(False, symbols['vram'] + 0xfffe, 0xe001, 2)
+        run(False, symbols['vram'] + 0x601f, 1)
+        run(False, symbols['cgram'] + 254, 1, 2)
+        run(False, symbols['oam_ptr'], obj + 1088, 4)
+        run(False, symbols['layer_set'], 4)
+        run(False, symbols['vblank_line'], 240)
+        run(False, base + 62, 0)
+        for offset in (38, 40, 42, 50, 55, 56, 57, 58, 59, 60, 61, 62, 63):
+            run(False, last + offset, cpu.read(last + offset, 1) ^ 1)
+        run(False, last + 52, 0x10)
+    return cases
+
+
 def producer(elf):
     memory, symbols = load_elf(elf)
     cpu = CPU(memory)
@@ -220,6 +280,7 @@ if __name__ == '__main__':
     parser.add_argument('elf', type=Path)
     args = parser.parse_args()
     vcount(args.elf)
+    print('black_main_cases', black_main(args.elf))
     print('producer_cases', producer(args.elf))
     for bank in ('rsp_main', 'rsp_mode7'):
         palette_replay(args.elf.parent / 'src' / (bank + '.elf'))

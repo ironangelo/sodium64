@@ -22,6 +22,7 @@
 .globl sram
 .globl sram_dirty
 .globl io_disable
+.globl memory_map
 .globl read_iomap
 .globl write_iomap
 

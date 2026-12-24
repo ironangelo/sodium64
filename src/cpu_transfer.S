@@ -264,9 +264,20 @@ cpu_lda8: // LDA op (8-bit)
 cpu_lda16: // LDA op (16-bit)
     // Load a value to the accumulator and set flags (16-bit)
     MEM_READ16
+lda16_store:
     sh v0, accumulator
     j set_nz16
     move a0, v0
+
+.globl cpu_lda16_abs
+cpu_lda16_abs: // cpu_abs leaves the unsigned operand in v0
+    // Both bytes must be inside the low I/O table, on the same map page.
+    addiu t0, v0, -0x2100
+    sltiu t1, t0, 0x6FF
+    bnez t1, lda16_check_io
+    sll t0, t0, 2
+    b cpu_lda16
+    nop
 
 .align 5
 cpu_ldx8: // LDX op (8-bit)
@@ -762,3 +773,33 @@ cpu_mvn16: // MVN ss,dd (16-bit)
     sh t1, (t2)
     j cpu_execute
     addi s7, s7, 3
+
+.pushsection keep.text.lda16_io, "ax", @progbits
+.align 4
+lda16_check_io:
+    // A ROM, RAM or SRAM bank can have the same low address.
+    srl t1, s0, 13
+    sll t1, t1, 2
+    lw t1, memory_map(t1)
+    lbu t2, io_disable
+    or t1, t1, t2
+    bnez t1, cpu_lda16
+    andi a0, s0, 0xFFFF
+
+    // Keep the two calls and the cycle count visible inside each handler.
+    // MEM_READ16 charges both RAM bytes between the two read exceptions.
+    la s1, read_iomap
+    addu s1, s1, t0
+    lw t9, 0(s1)
+    jalr t9
+    addiu s5, s5, RAM_CYCLE - IO_CYCLE
+    lw t9, 4(s1)
+    move a2, v0
+    andi a0, s0, 0xFFFF
+    addiu a0, a0, 1
+    jalr t9
+    addiu s5, s5, -RAM_CYCLE - IO_CYCLE
+    sll v0, v0, 8
+    b lda16_store
+    or v0, v0, a2
+.popsection

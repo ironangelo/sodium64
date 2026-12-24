@@ -81,6 +81,9 @@ jobs:
       - name: Verify regular background rows at the scissor boundary
         run: python3 scripts/test_rsp_bg_start.py build/src/rsp_main.elf
 
+      - name: Verify Mode 7 register writes and scaling origins
+        run: python3 scripts/test_mode7_scale.py build/sodium64.elf build/src/rsp_mode7.elf
+
       - name: Check production build isolation
         run: |
           python3 scripts/check_release_package.py \

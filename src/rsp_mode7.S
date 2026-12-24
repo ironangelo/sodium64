@@ -77,7 +77,7 @@ rdp_tile7:
     // RDP commands that run when a mode 7 tile is drawn
     .dword 0x3D50000300000000 // Set Texture Image (texture)
     .dword 0x2800000000000000 // Sync Tile
-    .dword 0x330000000101F800 // Load Block (texture)
+    .dword 0x330000000107F200 // Load Block (one Mode 7 source tile row)
     .dword 0x0A83000000000000 // Texture Triangle 1
     .dword 0x0100000000000000 // Texture Triangle 2
     .dword 0x0000000000000000 // Texture Triangle 3
@@ -545,74 +545,98 @@ draw_mode7_impl:
     // Skip the layer if the BG is disabled
     // TODO: implement windows for mode 7
     beqz t1, next_layer
-    move s1, k0 // Tile Y-coordinate
-
-    // Calculate the initial screen X-coordinate
     lh t0, M7HOFS
-    lh t2, M7X
-    sub t0, t0, t2
-
-    // Calculate the initial screen Y-coordinate
     lh t1, M7VOFS
+    lh t2, M7X
     lh t3, M7Y
-    add t1, t1, s1
-    sub t1, t1, t3
-    addi t1, t1, 1
-
-    // Calculate the initial VRAM X-coordinate
     lh s2, M7A
+    lh s4, M7B
+    lh s5, M7C
+    lh s6, M7D
+    sub t0, t0, t2
+    sub t1, t1, t3
+    sll t3, t3, 8
+    addi t4, s1, 1
+
+    // Use exact scaling only if the entire span fits four source tiles.
+    // Seven steps may cover at most 24 texels plus the starting tile.
+    // floor(24 * 256 / 7) = 877. Wider 16-pixel spans use |A| <= 256.
+    addi t5, s2, 877
+    sltiu t5, t5, 1755
+    addi t6, s6, 877
+    sltiu t6, t6, 1755
+    and t5, t5, t6
+    addi t5, t5, -1
+    or t5, t5, s4
+    or t5, t5, s5
+    bnez t5, mode7_origin
+    li t6, -1
+
+    // Independent axes: clip each difference to its sign and ten low bits.
+    srl a0, t0, 3
+    andi a0, a0, 1024
+    andi t0, t0, 1023
+    sub t0, t0, a0
+    srl a0, t1, 3
+    andi a0, a0, 1024
+    andi t1, t1, 1023
+    sub a0, t1, a0
+
+    // Drop the six low bits of each scroll product separately. The
+    // remaining vertical term can advance at full precision because
+    // the other terms in that coordinate are multiples of 64.
+    jal multiply
+    move a1, s6
+    li t6, -64
+    and v0, v0, t6
+    add t3, t3, v0
+    move t1, zero
+mode7_origin:
+    add t1, t1, t4
     sll t2, t2, 8
     move a0, t0
     jal multiply
     move a1, s2
+    and v0, v0, t6
     add t2, t2, v0
-    lh s4, M7B
     move a0, t1
     jal multiply
     move a1, s4
     add t8, t2, v0
-
-    // Calculate the initial VRAM Y-coordinate
-    lh s5, M7C
-    sll t3, t3, 8
     move a0, t0
     jal multiply
     move a1, s5
     add t3, t3, v0
-    lh s6, M7D
     move a0, t1
     jal multiply
     move a1, s6
     add t9, t3, v0
 
-    // Update the RDP texture parameters with rotscale values
-    sra t0, s2, 3
-    sh t0, RDP_TILE7 + 64 // S-gradient along X (int)
-    sra t1, s5, 3
-    sh t1, RDP_TILE7 + 66 // T-gradient along X (int)
-    sll t0, s2, 13
-    sh t0, RDP_TILE7 + 80 // S-gradient along X (frac)
-    sll t1, s5, 13
-    sh t1, RDP_TILE7 + 82 // T-gradient along X (frac)
-    sra t0, s4, 3
-    sh t0, RDP_TILE7 + 88 // S-gradient along Y (int)
-    sra t1, s6, 3
-    sh t1, RDP_TILE7 + 90 // T-gradient along Y (int)
-    sll t0, s4, 13
-    sh t0, RDP_TILE7 + 96 // S-gradient along Y (frac)
-    sll t1, s6, 13
-    sh t1, RDP_TILE7 + 98 // T-gradient along Y (frac)
+    // [B D A C] from signed 8.8 to 16.16 in units of 1/32 texel.
+    mtc2 s4, $v00, 0
+    mtc2 s6, $v00, 2
+    mtc2 s2, $v00, 4
+    mtc2 s5, $v00, 6
+    vmudm $v02, $v00, $v24, 10
+    vsar $v03, COP2_ACC_LO
+    li t0, RDP_TILE7
+    slv $v02, 4, 64, t0
+    slv $v03, 4, 80, t0
+    slv $v02, 0, 88, t0
+    // Edge fraction for scaling. Preserve stepping for rotation and oversized spans.
+    bnez t5, mode7_width
+    sw zero, 104(t0)
+    slv $v03, 0, 104, t0
 
+mode7_width:
     // Draw 8-pixel or 16-pixel mode 7 tiles based on horizontal scaling
     addi t0, s2, 0x100
-    sltiu t0, t0, 0x200
     addi t1, s5, 0x100
-    sltiu t1, t1, 0x200
-    and t0, t0, t1
+    or t0, t0, t1
+    sltiu t0, t0, 0x200
 
     // Determine mode 7 tile height from the lower section bound
-    sub a3, k1, s1
-    addi a3, a3, -1
+    sub a3, k1, t4 // t4 = first line + 1
     bltu a3, 7, calc_bounds
     addi t7, t0, 3 // Width shift
     li a3, 7
@@ -648,8 +672,8 @@ draw_row7:
     bltu a3, 7, calc_bounds
 
 bounds_skip:
-    // Set the initial tile X-coordinate
-    li s0, 0
+    // X in framebuffer coordinates, including the left border
+    li s0, 12
 
     // Update the RDP draw command with the tile's Y-coordinate
     lw t0, FB_OFFSET(sp)
@@ -663,44 +687,36 @@ bounds_skip:
 next_tile7:
     // Update the RDP draw command with the tile's X-coordinate
     lbu t0, SHIFT_TABLE(t7)
-    add t0, t0, s0
-    addi t0, t0, 12
-    sh t0, RDP_TILE7 + 32 // x1
-    addi t1, s0, 12
-    sh t1, RDP_TILE7 + 40 // x3
-    sh t1, RDP_TILE7 + 48 // x2
+    sh s0, RDP_TILE7 + 40 // x3
+    sh s0, RDP_TILE7 + 48 // x2
+    add s0, s0, t0
+    sh s0, RDP_TILE7 + 32 // x1
 
-    // Calculate the S-offset of the top-left tile within the texture
+    // First source tile along S, in signed tile coordinates
     lw t0, MODE7_BOUNDS + 0
-    sra t1, t8, 11
     add t2, t0, t8
-    sra t0, t2, 11
-    sub s8, t1, t0
+    sra s8, t2, 11
 
     // Calculate how many tiles wide the texture should be
     lw t0, MODE7_BOUNDS + 4
     add t3, t0, t8
     sra t0, t3, 11
-    sub v0, t0, t1
-    add v0, v0, s8
+    sub v0, t0, s8
     blt v0, 4, calc_tofs
     addi v0, v0, 1
     li v0, 4 // Max
 
 calc_tofs:
-    // Calculate the T-offset of the top-left tile within the texture
+    // First source tile along T, in signed tile coordinates
     lw t0, MODE7_BOUNDS + 8
-    sra t1, t9, 11
     add t4, t0, t9
-    sra t0, t4, 11
-    sub gp, t1, t0 // Offset T
+    sra gp, t4, 11 // Offset T
 
     // Calculate how many tiles high the texture should be
     lw t0, MODE7_BOUNDS + 12
     add t5, t0, t9
     sra t0, t5, 11
-    sub v1, t0, t1
-    add v1, v1, gp
+    sub v1, t0, gp
     blt v1, 4, check_wrap
     addi v1, v1, 1
     li v1, 4 // Max
@@ -724,23 +740,20 @@ check_wrap:
 
 set_texels:
     // Update the amount of texels the RDP should load to TMEM
-    sll t1, v1, 7
-    addi t1, t1, -1
-    lw t0, LDBLK_BITS
-    sll t1, t1, 12
-    or t0, t0, t1
-    sw t0, RDP_TILE7 + 20
+    // 128 texels per tile row. The low four bits of the final
+    // texel index stay at 0xf, so only the upper halfword changes.
+    sll t1, v1, 3
+    addiu t1, t1, 0xff
+    sh t1, RDP_TILE7 + 20
 
     // Update the RDP texture parameters with current coordinates
-    srl t4, t8, 3
-    andi t4, t4, 0xFF
-    sll t0, s8, 8
-    add t4, t4, t0
+    sll t0, s8, 11
+    sub t4, t8, t0
+    srl t4, t4, 3
     sh t4, RDP_TILE7 + 56 // S-coordinate (int)
-    srl t4, t9, 3
-    andi t4, t4, 0xFF
-    sll t0, gp, 8
-    add t4, t4, t0
+    sll t0, gp, 11
+    sub t4, t9, t0
+    srl t4, t4, 3
     sh t4, RDP_TILE7 + 58 // T-coordinate (int)
     sll t4, t8, 13
     sh t4, RDP_TILE7 + 72 // S-coordinate (frac)
@@ -754,12 +767,8 @@ set_texels:
     move t5, v1
 
     // Calculate offsets for the texture's first tile row
-    sra t2, t9, 3
-    sll t0, gp, 8
-    sub t2, t2, t0 // Y-offset
-    sra t3, t8, 10
-    sll t0, s8, 1
-    sub t3, t3, t0 // X-offset
+    sll t2, gp, 8
+    sll t3, s8, 1
 
 entry_row:
     // Load a row of mode 7 BG entries for the texture
@@ -851,12 +860,10 @@ next_subtile:
 
 finish_tile7:
     // Move to the next tile, adjusting the VRAM coordinates
-    lbu t0, SHIFT_TABLE(t7)
     sll t1, s2, t7
-    add s0, s0, t0
     add t8, t8, t1
     sll t0, s5, t7
-    blt s0, 256, next_tile7
+    blt s0, 268, next_tile7
     add t9, t9, t0
 
     // Move to the next row only when the section still has scanlines.
@@ -876,10 +883,10 @@ finish_tile7:
 
     // Keep the externally visible Mode 7 entry fixed at the far edge of the
     // renderer slot; branch back into the variant-local implementation.
-    .align 3
+    .org 0x788
 draw_mode7_entry:
     b draw_mode7_impl
-    nop
+    move s1, k0 // Tile Y-coordinate
 
 
 draw_obj:

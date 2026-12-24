@@ -1229,8 +1229,8 @@ write_bg1hofs: // a1: value
     sll t1, a1, 8
     or t0, t0, t1
     sb a1, m7_old
-    sll t0, t0, 18
-    sra t0, t0, 18
+    sll t0, t0, 19
+    sra t0, t0, 19
     sh t0, m7hofs
     j update_frame
     nop
@@ -1250,8 +1250,8 @@ write_bg1vofs: // a1: value
     sll t1, a1, 8
     or t0, t0, t1
     sb a1, m7_old
-    sll t0, t0, 18
-    sra t0, t0, 18
+    sll t0, t0, 19
+    sra t0, t0, 19
     sh t0, m7vofs
     j update_frame
     nop
@@ -1532,8 +1532,8 @@ write_m7x: // a1: value
     sll t1, a1, 8
     or t0, t0, t1
     sb a1, m7_old
-    sll t0, t0, 18
-    sra t0, t0, 18
+    sll t0, t0, 19
+    sra t0, t0, 19
     sh t0, m7x
     j update_frame
     nop
@@ -1545,8 +1545,8 @@ write_m7y: // a1: value
     sll t1, a1, 8
     or t0, t0, t1
     sb a1, m7_old
-    sll t0, t0, 18
-    sra t0, t0, 18
+    sll t0, t0, 19
+    sra t0, t0, 19
     sh t0, m7y
     j update_frame
     nop

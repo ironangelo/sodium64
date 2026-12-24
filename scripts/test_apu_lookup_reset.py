@@ -3,6 +3,7 @@
 import argparse
 from collections import ChainMap
 from linked_cpu_regression import CPU, load_elf, sx32
+from spc_lookup import jit_header
 
 PHYSICAL = 0x1fffffff
 LOOKUP_SIZE = 0x40000
@@ -77,12 +78,19 @@ def check_publication(memory, symbols):
             pc = group*128 + offset
             cpu.pattern()
             cpu.regs[16], cpu.regs[5] = pc, sx32(JIT_BUFFER + 0x100)
-            cpu.write(symbols['jit_pointer'], JIT_BUFFER)
+            # First aligned code address after a 32-byte header.
+            end = (pc + 1) & 0xffff
+            cpu.regs[4] = end
+            cpu.write(symbols['jit_pointer'], JIT_BUFFER + 20)
             cpu.memory_writes.clear()
             cpu.execute(symbols['jit_publish_lookup'], stop=symbols['jit_lookup_published'])
             mark = (flags+group, 1, 1)
-            publish = (lookup+4*pc, 4, JIT_BUFFER - 0x20000000)
-            assert cpu.memory_writes[-2:] == [mark, publish], 'lookup published without its owner'
+            header = (JIT_BUFFER & PHYSICAL) + 20
+            word = 8 if pc >> 6 == end >> 6 else header | 0x80000000
+            assert cpu.memory_writes[-4:] == [
+                mark, (header + 2, 2, (end >> 6)*4), (header + 8, 4, 0),
+                (lookup+4*pc, 4, word),
+            ], 'lookup published without its owner'
     return GROUP_COUNT*3
 
 
@@ -102,7 +110,7 @@ def check_overflow_replay(memory, symbols):
         assert cpu.read(symbols['apu_count'], 2) == pc+4
         assert cpu.read(symbols['apu_accum'], 1) == expected
         assert 4096-cpu.regs[19] == 6*21
-        header = cpu.read(lookup+pc*4)
+        header = jit_header(cpu.read(lookup+pc*4))
         assert 0x801c0000 <= header < 0x80200000
         return header, cpu.read(pointer)
 
@@ -186,7 +194,7 @@ def check_source_revalidation(memory, symbols, pc=0x0280, can_reuse=True):
         assert cpu.read(symbols['apu_count'], 2) == pc + 4
         assert cpu.read(symbols['apu_accum'], 1) == expected, 'stale instruction material'
         assert 4096 - cpu.regs[19] == 6 * 21
-        return cpu.read(lookup), cpu.read(pointer)
+        return jit_header(cpu.read(lookup)), cpu.read(pointer)
 
     def write_spc(address, value):
         cpu.pattern()
@@ -211,6 +219,61 @@ def check_source_revalidation(memory, symbols, pc=0x0280, can_reuse=True):
         assert after_unrelated != original, 'ineligible source skipped recompilation'
     write_spc(pc + 1, 0x42)
     assert dispatch(0x42) != after_unrelated, 'changed operand reused old code'
+
+
+def check_dispatch_words(memory, s):
+    """Exercise hits, full-width mismatches, demotion and the last arena line."""
+    cpu = CPU(memory.copy())
+    pc = 0x0280
+    slot = s['jit_lookup'] + pc * 4
+    page = s['jit_tags'] + (pc >> 6) * 4
+    assert cpu.read(s['jit_pointer']) == JIT_BUFFER
+    cpu.write(s['apu_clock'], 21, 1)
+
+    def dispatch(value):
+        cpu.pattern()
+        cpu.regs[19], cpu.regs[7] = 4096, 0
+        cpu.write(s['apu_count'], pc, 2)
+        cpu.execute(s['apu_execute'], stop=s['cpu_execute'])
+        assert cpu.read(s['apu_accum'], 1) == value, 'stale compact block'
+        assert cpu.read(s['apu_count'], 2) == pc + 4 and cpu.regs[19] == 4096 - 6*21
+        return cpu.read(slot), cpu.read(s['jit_pointer'])
+
+    for tag in (0, 1, 0x7fff, 0x8000, 0x10000, 0xffff0000):
+        cpu.pattern()
+        cpu.execute(s['apu_invalidate_jit'])
+        cpu.write(page, tag)
+        cpu.write(s['apu_ram'] + pc, 0xe8312f00)  # MOV A,#$31 / BRA +0
+        first = dispatch(0x31)
+        entry = first[0]
+        header = jit_header(entry)
+        assert header == 0x801c0014
+        assert entry == ((tag << 16 | 8) if tag < 0x8000 else header)
+        assert dispatch(0x31) == first
+
+        # A new tag with identical low 16 bits must still reject changed code.
+        cpu.write(s['apu_ram'] + pc + 1, 0x52, 1)
+        cpu.write(page, tag ^ 0x10000)
+        second = dispatch(0x52)
+        assert second[1] > first[1] and dispatch(0x52) == second
+
+    # Changing a different byte reuses the code but restores header lookup.
+    cpu.write(page, 1)
+    cpu.write(s['apu_ram'] + pc + 1, 0x63, 1)
+    entry, cursor = dispatch(0x63)
+    assert 0 < entry < 0x80000000
+    cpu.write(s['apu_ram'] + pc + 12, 0x55, 1)
+    cpu.write(page, 2)
+    assert dispatch(0x63) == (jit_header(entry), cursor)
+    assert dispatch(0x63) == (jit_header(entry), cursor)
+
+    cpu.pattern()
+    cpu.regs[16], cpu.regs[4] = pc, pc+4
+    cpu.regs[5] = sx32(ROM_BUFFER)
+    cpu.write(s['jit_pointer'], ROM_BUFFER - 32 - 12)
+    cpu.execute(s['jit_publish_lookup'], stop=s['jit_lookup_published'])
+    assert cpu.read(slot) == 0x2fff8
+    assert jit_header(cpu.read(slot)) == 0x801fffd4
 
 
 def check_clock_change(memory, symbols):
@@ -281,7 +344,7 @@ def check_clock_change(memory, symbols):
         compiled = cpu.read(pointer)
         assert compiled > 0xa01c0000
         entries = [cpu.read(start+4*pc) for pc in pcs]
-        assert all(0x801c0000 <= value < 0x80200000 for value in entries)
+        assert all(0x801c0000 <= jit_header(value) < 0x80200000 for value in entries)
         if flags is not None:
             groups = cpu.blob(flags, GROUP_COUNT)
         close(cpu, old)
@@ -387,6 +450,7 @@ def main():
     steps = check(memory, symbols)
     publications = check_publication(memory, symbols) if 'jit_lookup_live_groups' in symbols else 0
     overflow_replays = check_overflow_replay(memory, symbols)
+    check_dispatch_words(memory, symbols)
     clock_rebuilds = check_clock_change(memory, symbols)
     polls = check_timer_poll(memory, symbols)
     # Real emitted-code faults: omit a store, omit the delay-slot store, or

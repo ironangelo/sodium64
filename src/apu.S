@@ -113,25 +113,37 @@ apu_execute:
     // WAIT/STOP remain latched until reset. Service their read+idle pair at
     // scheduler boundaries instead of decoding another opcode.
     lhu t1, apu_halt
+    srl t2, s0, 6
     bnez t1, apu_latched
+    sll t2, t2, 2
+
+    // A positive entry holds the complete start tag and the code word
+    // offset for a single-page block. Compare against the full live tag.
+    lui t7, %hi(jit_lookup)
+    addu t7, t7, t0
+    lw t0, %lo(jit_lookup)(t7)
+    lw t6, jit_tags(t2)
+    blez t0, jit_check_header
+    srl t2, t0, 16
+    andi t3, t0, 0xFFFF
+    lui t4, (JIT_BUFFER - 0x20000000) >> 16
+    sll t3, t3, 2
+    bne t6, t2, revalidate_jit_source_from_entry
+    or t0, t4, t3
+    jr t0
     nop
 
-    lw t0, jit_lookup(t0)
+jit_check_header:
+    // Zero means cold. Negative entries still point to both page tags.
     beqz t0, compile_block
-
-    // Compile a new JIT block if memory changed at the start
-    lhu t1, 0(t0)
-    lw t1, jit_tags(t1)
+    nop
     lw t2, 4(t0)
-    bne t1, t2, revalidate_jit_source
-
-    // Revalidate the source if memory changed at the end
-    lhu t2, 2(t0)
-    lw t2, jit_tags(t2)
-    lw t1, 8(t0)
+    lhu t1, 2(t0)
+    bne t6, t2, revalidate_jit_source
+    nop
+    lw t1, jit_tags(t1)
+    lw t2, 8(t0)
     bne t1, t2, revalidate_jit_source_from_entry
-
-    // Jump to a cached JIT block's code
     addiu t0, t0, JIT_TAG_FIELDS_SIZE
     jr t0
     nop
@@ -157,14 +169,11 @@ compare_jit_source:
     bnez t1, compare_jit_source
     addiu t3, t3, 1
 
-    // The exact instruction bytes match. Publish the current page tags
-    // to the same cached header that dispatch reads.
-    lhu t1, 0(t0)
-    lhu t2, 2(t0)
-    lw t1, jit_tags(t1)
-    lw t2, jit_tags(t2)
-    sw t1, 4(t0)
-    sw t2, 8(t0)
+    // Saved spans never cross a page. After an unrelated write use the
+    // original two-tag lookup until this block is next recompiled.
+    sw t6, 4(t0)
+    sw t6, 8(t0)
+    sw t0, %lo(jit_lookup)(t7)
     addiu t0, t0, JIT_TAG_FIELDS_SIZE
     jr t0
     nop

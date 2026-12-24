@@ -3,6 +3,7 @@
 import argparse
 
 from linked_cpu_regression import CPU, load_elf
+from spc_lookup import jit_header
 
 RAM_MASK = 0xffff
 BLOCK_START = 0xa01c0000
@@ -47,7 +48,7 @@ def case(cpu, s, pc, code, target, cycles, *, clock=21, flags=0, initial=None,
         cpu.execute(s['apu_execute'], stop=s['cpu_execute'])
         assert cpu.read(s['apu_count'], 2) == target, 'incorrect guest target'
         assert START_DEBT - cpu.regs[19] == cycles * clock, 'incorrect cycle debit'
-        header = cpu.read(lookup)
+        header = jit_header(cpu.read(lookup))
         assert header and cpu.read(header, 2) == (pc >> 6) * 4, 'incorrect source start tag'
         assert cpu.read(header + 2, 2) == (end >> 6) * 4, 'incorrect source end tag'
         assert bus_reads == list(reads), 'incorrect data bus addresses'

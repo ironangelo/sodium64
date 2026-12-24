@@ -19,8 +19,6 @@
 
 #include "macros.h"
 
-.globl jit_tags
-.globl jit_lookup
 .globl jit_pointer
 .globl apu_invalidate_jit
 
@@ -44,8 +42,6 @@
 .data
 
 .align 4
-jit_tags: .word 0:0x400
-jit_lookup: .word 0:0x10000
 jit_pointer: .word JIT_BUFFER
 jit_block_cycles: .word 0
 

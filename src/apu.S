@@ -20,6 +20,8 @@
 #include <limits.h>
 #include "defines.h"
 
+.globl jit_tags
+.globl jit_lookup
 .globl apu_map
 .globl apu_ram
 .globl apu_count
@@ -100,29 +102,41 @@ write_iomap:
     .word write_unk, write_unk, write_t0div, write_t1div // 0xF8-0xFB
     .word write_t2div, write_unk, write_unk, write_unk // 0xFC-0xFF
 
+// Keep the state and the two JIT tables in one input section. The offsets
+// are assembly-time constants even if the linker moves the whole section.
+.align 4
+jit_tags: .word 0:0x400
+jit_lookup: .word 0:0x10000
+
+.equ SPC_HALT, apu_halt - apu_count
+.equ SPC_CLOCK, apu_clock - apu_count
+.equ SPC_TAGS, jit_tags - apu_count
+.equ SPC_LOOKUP, jit_lookup - apu_count
+
 .text
 .set noreorder
 
 .align 5
 apu_execute:
     // Compile a new JIT block if one doesn't exist for the current PC
-    lhu s0, apu_count
+    la t4, apu_count
+    lhu s0, 0(t4)
     ble s3, a3, dsp_sample // Check if the DSP should run
     sll t0, s0, 2
 
     // WAIT/STOP remain latched until reset. Service their read+idle pair at
     // scheduler boundaries instead of decoding another opcode.
-    lhu t1, apu_halt
+    lhu t1, %lo(SPC_HALT)(t4)
     srl t2, s0, 6
     bnez t1, apu_latched
     sll t2, t2, 2
 
     // A positive entry holds the complete start tag and the code word
     // offset for a single-page block. Compare against the full live tag.
-    lui t7, %hi(jit_lookup)
-    addu t7, t7, t0
-    lw t0, %lo(jit_lookup)(t7)
-    lw t6, jit_tags(t2)
+    addu t7, t4, t0
+    lw t0, %lo(SPC_LOOKUP)(t7)
+    addu t6, t4, t2
+    lw t6, %lo(SPC_TAGS)(t6)
     blez t0, jit_check_header
     srl t2, t0, 16
     andi t3, t0, 0xFFFF
@@ -173,7 +187,7 @@ compare_jit_source:
     // original two-tag lookup until this block is next recompiled.
     sw t6, 4(t0)
     sw t6, 8(t0)
-    sw t0, %lo(jit_lookup)(t7)
+    sw t0, %lo(SPC_LOOKUP)(t7)
     addiu t0, t0, JIT_TAG_FIELDS_SIZE
     jr t0
     nop
@@ -200,12 +214,17 @@ apu_read8: // a0: address - v0: value
     sub s3, s3, t0
 
 read_unk: // Unknown I/O ports read the same mapped backing byte as RAM.
-    srl t0, a0, 6
-    lbu t1, apu_map(t0)
-    add t0, a0, t1
-    lbu v0, apu_ram(t0)
+    // Only the upper 64 bytes can be mapped to the IPL ROM.
+    li t0, 0xFFC0
+    sltu t1, a0, t0
+    lui t0, %hi(apu_ram)
+    bnez t1, read_aram
+    addu t0, t0, a0
+    lbu t1, apu_map + 0x3FF
+    addu t0, t0, t1
+read_aram:
     jr ra
-    nop
+    lbu v0, %lo(apu_ram)(t0)
 
 io_read8:
     // Read from an I/O register in the lookup table
@@ -221,19 +240,22 @@ apu_write8: // a0: address, a1: value
     sb a1, apu_ram(a0)
 
     // Increment the memory block's tag to indicate change
-    srl t0, a0, 6
-    sll t0, t0, 2
-    lw t1, jit_tags(t0)
-    addi t1, t1, 1
-    sw t1, jit_tags(t0)
+    la t0, apu_count
+    srl t1, a0, 6
+    sll t1, t1, 2
+    addu t1, t0, t1
+    lw t2, %lo(SPC_TAGS)(t1)
+    lbu t0, %lo(SPC_CLOCK)(t0)
+    addi t2, t2, 1
+    sw t2, %lo(SPC_TAGS)(t1)
 
     // Check if the address is an I/O port and decrease the cycle count
-    lbu t0, apu_clock
     andi t2, a0, 0xFFF0
     beq t2, 0xF0, io_write8
     sub s3, s3, t0
 write_unk:// Unknown I/O register write; do nothing
     jr ra
+    nop
 
 io_write8:
     // Write to an I/O register in the lookup table

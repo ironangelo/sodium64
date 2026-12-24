@@ -223,12 +223,46 @@ def missing_timer_clear(cpu):
     cpu.write(pc, 0)
 
 
+def check_ram_pages(memory, symbols):
+    """Writes always update ARAM and the tag for that 64-byte page, even under IPL."""
+    cpu = CPU(ChainMap({}, memory))
+    ram, tags = symbols['apu_ram'], symbols['jit_tags']
+    assert cpu.blob(symbols['apu_map'], 1024) == bytes(1023) + b'\x40'
+    assert tags + 4096 == symbols['jit_lookup']
+    count = 0
+    for page in range(1024):
+        tag = tags + 4*page
+        # End page 3 at $ef. The 16 I/O addresses have their own handlers.
+        for offset, clock in ((0, 21), (47 if page == 3 else 63, 42)):
+            address = page*64 + offset
+            value = (page ^ offset) & 255
+            cpu.write(symbols['apu_clock'], clock, 1)
+            cpu.write(tag, page+0x10000)
+            cpu.pattern(page)
+            cpu.regs[4], cpu.regs[5], cpu.regs[19] = address, value, 1000
+            cpu.memory_writes.clear()
+            cpu.execute(symbols['apu_write8'])
+            assert cpu.regs[19] == 1000-clock
+            assert cpu.memory_writes == [((ram+address) & 0x1fffffff, 1, value),
+                                         (tag & 0x1fffffff, 4, page+0x10001)]
+            cpu.pattern(page)
+            cpu.regs[4], cpu.regs[19] = address, 1000
+            cpu.memory_writes.clear()
+            cpu.execute(symbols['apu_read8'])
+            expected = cpu.read(ram+address+64, 1) if page == 1023 else value
+            assert cpu.regs[2] == expected and cpu.regs[19] == 1000-clock
+            assert not cpu.memory_writes
+            count += 1
+    return count
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('elf', type=Path)
     p.add_argument('--baseline', type=Path)
     args = p.parse_args()
     current = image(args.elf)
+    page_pairs = check_ram_pages(*load_elf(args.elf))
     baseline = image(args.baseline) if args.baseline else None
     counts, costs = Counter(), Counter()
     for ordinal, case in enumerate(scenarios()):
@@ -264,7 +298,8 @@ def main():
             faults.append({'mutation': name, 'detected_by': error.args[0][0]})
         else:
             raise AssertionError(('mutation escaped', name))
-    print(json.dumps({'status': 'PASS', 'cases': sum(counts.values()), 'case_groups': dict(counts),
+    print(json.dumps({'status': 'PASS', 'cases': sum(counts.values()), 'ram_page_pairs': page_pairs,
+                      'case_groups': dict(counts),
                       'known_ports': [hex(x) for x in KNOWN],
                       'fallback_ports': [hex(x) for x in FALLBACK], 'negative_controls': faults,
                       'baseline_differential': bool(baseline), 'instruction_cases': dict(costs),

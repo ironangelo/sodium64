@@ -77,7 +77,7 @@ def window_submission(elf):
             cpu.execute(symbols['clip_submit'])
             assert cpu.regs[12:15] == saved
             assert cpu.read(0xa4000e94) == symbols['rsp_clip_text_start']
-            assert cpu.read(0xa4000f44) == 192 and cpu.read(0xa4000f48) == first
+            assert cpu.read(0xa4000f44) == 192 and cpu.read(0xa4000f64) == first
             assert cpu.blob(chart, 12) == clipped
             assert cpu.blob(base, 192) == expected
             memory.update(enumerate(original, base & 0x1fffffff))
@@ -129,7 +129,94 @@ def window_submission(elf):
             assert cpu.regs[4] == framebuffer and cpu.regs[12:15] == saved
 
 
-def window_fill(build):
+def color_addition(elf):
+    """Exercise both queues, including the pre-HALT proof and the next ordinary frame."""
+    memory, s = load_elf(elf)
+    cpu = CPU(memory)
+    cpu.allow_rcp_writes = True
+    chart = 0xa4000de8
+    normal = bytes.fromhex('06808109088249488346000000000000')
+    add = bytes.fromhex('06808109824983c0d8f00848ff002000')
+    half = bytes.fromhex('06808109824983900848a84600002000')
+    masked = bytes.fromhex('06808109824983900848a84640002000')
+    for slot in (0, 4):
+        rows = cpu.read(s['sect_queues'] + slot)
+        obj = cpu.read(s['oam_queues'] + slot)
+        for i in range(0, 512, 4):
+            cpu.write(obj + i, 0xe0000000)  # Low palette, outside the visible area.
+        for i in range(0, 29 * 64, 8):
+            cpu.write(s['vram'] + i, 0, 8)
+        for i in (0, 8):
+            cpu.write(s['vram'] + 0x2000 + i, 0, 8)
+        cpu.write(s['layer_set'], 0, 1)
+        cpu.write(s['frame_done'], 0, 1)
+        cpu.write(s['hcomp_cgram_event_overflow'], 0, 1)
+        cpu.write(s['vblank_line'], 225, 1)
+        cpu.write(s['fb_border'], 8, 1)
+        cpu.write(chart + 12, 0)
+        for target in (half, add, masked):
+            ends = (0, 60, 224) if target == masked else (0, 224)
+            length = 64 * len(ends)
+            cpu.write(s['hcomp_cgram_event_count'], len(ends) + 1, 2)
+            for i, end in enumerate(ends):
+                p = rows + 64 * i
+                for j in range(0, 64, 8):
+                    cpu.write(p + j, 0, 8)
+                cpu.write(p + 16, 0x0100, 2)
+                cpu.write(p + 40, 0x4cd2, 2)
+                cpu.write(p + 46, 0x40af if i == 1 else 0xff00, 2)
+                cpu.write(p + 52, 0x82)
+                cpu.write(p + 56, 0x32011600 if target == add else 0x72011600)
+                cpu.write(p + 60, 0x00080000 | (0 if i else 0x4000) | end)
+                if target == masked:
+                    cpu.write(p + 36, 0x0333, 2)
+                    cpu.write(p + 52, 0x33, 1)
+                    cpu.write(p + 59, 0x0116, 2)
+            original = cpu.blob(rows, length)
+            for fault in (None, obj + 508, s['vram'] + 1855, s['vram'] + 0x200f,
+                          rows + 4, rows + 50, rows + 55, rows + 61, rows + 64 + 62,
+                          rows + length - 1, s['layer_set'], s['frame_done'], s['fb_border'],
+                          s['hcomp_cgram_event_count'] + 1, s['hcomp_cgram_event_overflow']):
+                memory.update(enumerate(original, rows & 0x1fffffff))
+                if fault is not None:
+                    prev = cpu.read(fault, 1)
+                    cpu.write(fault, prev ^ (0x20 if fault in (obj + 508, rows + 50) else 1), 1)
+                cpu.pattern()
+                cpu.regs[13:15] = [slot, slot ^ 4]
+                saved = cpu.regs[12:15]
+                cpu.memory_writes.clear()
+                cpu.cache_ops.clear()
+                cpu.execute(s['half_screen'])
+                assert not cpu.memory_writes and cpu.regs[12:15] == saved
+                assert cpu.regs[8] & 0xffffffff == s['vram']
+                assert cpu.regs[3] == (length if fault is None else 0), fault
+                if fault is None:
+                    assert cpu.cache_ops == [(0x11, (p ^ 0x20000000) + i)
+                                             for p, size in ((rows, length), (obj, 512))
+                                             for i in range(0, size, 16)]
+                previous = cpu.read(chart + 12)
+                cpu.regs[4] = 0x1234
+                cpu.execute(s['half_install'], stop=s['update_menu'])
+                assert cpu.regs[12:15] == saved and cpu.regs[4] == 0x1234
+                assert cpu.blob(chart, 16) == (target if fault is None else normal)
+                irq = [v for a, _, v in cpu.memory_writes if a == 0x4300000]
+                assert irq == ([0x800] if previous >> 31 else [])
+                if fault is not None:
+                    cpu.write(fault, prev, 1)
+                    assert cpu.blob(rows, length) == original
+                elif target == masked:
+                    assert cpu.read(0xa4000f44) == length and cpu.read(0xa4000f64) == 0
+                    assert cpu.read(0xa4000e94) == s['rsp_clip_text_start']
+                    assert cpu.blob(rows + 57, 4) == bytes([23, 0, 0, 0])
+                    assert cpu.read(rows + 63, 1) == 224 and cpu.blob(rows + 64, 128) == original[64:]
+                else:
+                    if target == add:
+                        assert cpu.read(0xa4000f40) == s['rsp_clip_text_start']
+                    for p in (rows, rows + 64):
+                        assert cpu.read(p + 57, 2) == (0x1700 if target == add else 0x17)
+
+
+def window_fill(build, blended=False):
     """Run the linked scalar overlay with synthetic DMA and check every exterior span."""
     text = CPU(load_elf(build / 'rsp_clip.elf')[0]).blob(0xa4001000, 1000)
     for bank, slot in (('rsp_main', 0), ('rsp_mode7', 4)):
@@ -137,11 +224,13 @@ def window_fill(build):
         c = CPU(dict(enumerate(dmem)))
         c.memory.update(enumerate(text, 0x13a8))
         c.pattern()
-        c.regs[23] = 0x16 if slot else 0x17
+        c.regs[23] = 0x17 if blended else 0x16 if slot else 0x17
+        if blended:
+            c.write(0xdf4, 0x40002000)
         c.regs[25], c.regs[29] = 0x1f94, slot
         c.write(0xbf8 + slot, 0x10040)
         c.write(0xbc8 + slot, 16)
-        c.write(0xf48, int(not slot))
+        c.write(0xf64, int(not slot))
         c.write(0xf44, (224 + int(bool(slot))) * 64)
         bounds = [(255, 0), (0, 255), (0, 0), (255, 255), (4, 213), (111, 111)]
         commands = []
@@ -164,7 +253,8 @@ def window_fill(build):
 
         c.cp = Transfers()
         c.execute(0x1788, stop=0x1f94, max_steps=30000)
-        assert c.cp.row == 224 and (c.regs[2], c.regs[11], c.regs[29]) == (0x46, 0 if slot else 2, slot)
+        resume = 3 if blended else 0 if slot else 2
+        assert c.cp.row == 224 and (c.regs[2], c.regs[11], c.regs[29]) == (0x46, resume, slot)
         assert c.read(0xe80, 2) == 0x2000
         assert commands[2] == 0x3a000000000000ff
         expected = []
@@ -542,9 +632,11 @@ if __name__ == '__main__':
     args = parser.parse_args()
     vcount(args.elf)
     window_submission(args.elf)
+    color_addition(args.elf)
     blank_tail(args.elf)
     fixed_subtraction(args.elf)
     window_fill(args.elf.parent / 'src')
+    window_fill(args.elf.parent / 'src', blended=True)
     print('black_main_cases', black_main(args.elf))
     print('producer_cases', producer(args.elf))
     for bank in ('rsp_main', 'rsp_mode7'):

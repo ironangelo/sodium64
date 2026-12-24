@@ -340,27 +340,47 @@ save_jit_source:
 
     // Update the JIT pointer and use its old value for block lookup
 jit_publish_lookup:
-    lw t0, jit_pointer
-    sw a1, jit_pointer
+    lui t6, %hi(jit_pointer)
+    lw t0, %lo(jit_pointer)(t6)
+    sw a1, %lo(jit_pointer)(t6)
     sll t1, s0, 2
     lui t2, 0x2000
     sub t2, t0, t2 // Cached
     srl t3, s0, 7
     li t4, 1
     sb t4, jit_lookup_live_groups(t3)
+
+    // Finish the original header in both representations.
+    srl t3, a0, 6
+    sll t3, t3, 2
+    sh t3, 2(t0)
+    lw t4, jit_tags(t3)
+    addiu t5, t2, JIT_TAG_FIELDS_SIZE
+    sw t4, 8(t0)
+
+    b jit_pack_entry
+    xor t3, s0, a0
+
+jit_store_entry:
     sw t2, jit_lookup(t1)
 jit_lookup_published:
+    jr t5
+    nop
 
-    // Set the end memory block and tag in the JIT header
-    srl t1, a0, 6
-    sll t1, t1, 2
-    sh t1, 2(t0)
-    lw t1, jit_tags(t1)
-
-    // Jump to the finished JIT block's code
-    addiu t2, t2, JIT_TAG_FIELDS_SIZE
-    jr t2
-    sw t1, 8(t0)
+.pushsection keep.text.jit_pack, "ax", @progbits
+jit_pack_entry:
+    // The word offset fits 16 bits in the 256 KiB JIT arena. Offset
+    // zero is reserved by the leading header. Never truncate a tag.
+    srl t3, t3, 6
+    srl t6, t4, 15
+    or t3, t3, t6
+    bnez t3, jit_store_entry
+    srl t6, t5, 2
+    andi t6, t6, 0xFFFF
+    sll t4, t4, 16
+    b jit_store_entry
+    or t2, t6, t4
+.popsection
 
 .align 5
 reset_buffer:

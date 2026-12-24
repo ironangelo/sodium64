@@ -17,6 +17,7 @@ import argparse
 import json
 from pathlib import Path
 
+from spc_lookup import jit_header
 from gdb_rsp_dump import (
     ARES_N64_GUEST_SIGNALS,
     RSPClient,
@@ -270,7 +271,7 @@ def compile_one_case(
     )
 
     lookup_entry = addresses.jit_lookup + TEST_PC * 4
-    block = read_u32(client, lookup_entry)
+    block = jit_header(read_u32(client, lookup_entry))
     if block == 0:
         raise RuntimeError(f"{name}: JIT lookup entry remained zero")
 

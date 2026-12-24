@@ -594,20 +594,20 @@ draw_mode7_impl:
 mode7_origin:
     add t1, t1, t4
     sll t2, t2, 8
+    // Group products by the preserved multiplicand; each term retains its
+    // original independently masked or full precision contribution.
     move a0, t0
     jal multiply
     move a1, s2
     and v0, v0, t6
     add t2, t2, v0
-    move a0, t1
-    jal multiply
-    move a1, s4
-    add t8, t2, v0
-    move a0, t0
     jal multiply
     move a1, s5
     add t3, t3, v0
     move a0, t1
+    jal multiply
+    move a1, s4
+    add t8, t2, v0
     jal multiply
     move a1, s6
     add t9, t3, v0
@@ -770,17 +770,24 @@ set_texels:
     sll t2, gp, 8
     sll t3, s8, 1
 
+    // Four two-byte map entries per aligned eight-byte DMA. Only omit
+    // the second half when all requested IDs fit in the first half.
+    andi a3, s8, 3
+    addu a3, a3, v0
+    sltiu a3, a3, 5
+
 entry_row:
-    // Load a row of mode 7 BG entries for the texture
+    // Always fetch the first half; preserve the original row stride.
     jal mode7_read
     sra t4, t2, 15
+    bnez a3, row_advance
     addi a0, a0, 0x8
     jal mode7_read
     addi t3, t3, 0x8
-
-    // Move to the next row and loop until complete
-    addi t2, t2, 0x100
     addi t3, t3, -0x8
+row_advance:
+    // Move to the next row and loop until complete.
+    addi t2, t2, 0x100
     addi t5, t5, -1
     bnez t5, entry_row
     addi a0, a0, 0x8
@@ -800,16 +807,15 @@ next_subtile:
 
     // Get the BG entry for the current tile
     sll t0, v0, 1
-    sll t1, v1, 4
-    add t0, t0, t1
+    sll t2, v1, 4
+    add t0, t0, t2
     add t0, t0, a3
     lbu t6, SCRN_DATA + 1(t0)
 
     // Load the tile's character data from VRAM
     li a0, CHAR_DATA
-    lw a1, VRAM_ADDRS
     sll t0, t6, 7
-    add a1, a1, t0
+    add a1, t1, t0
     jal dma_read
     li a2, 0x7F
 
@@ -825,8 +831,8 @@ next_subtile:
 
     // Get the tile's texture offset
     sll t0, v0, 3
-    sll t1, v1, 8
-    add t0, t0, t1
+    sll t2, v1, 8
+    add t0, t0, t2
 
     // Copy bytes containing pixels into the texture
     spv $v00, 0, 0x00, t0
@@ -845,7 +851,7 @@ next_subtile:
 
     // DMA the texture to alternating RDRAM locations
     li a0, TEXTURE
-    li a1, MODE7_TEXTURE
+    addiu a1, t1, -0x2000 // MODE7_TEXTURE = VRAM_BUFFER - 0x2000
     andi t0, s0, 0x18
     sll t0, t0, 8
     add a1, a1, t0

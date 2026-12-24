@@ -40,11 +40,18 @@ def main():
         sections = [(header[6] + i * header[11],
                      struct.unpack_from('>IIIIIIIIII', linked, header[6] + i * header[11]))
                     for i in range(header[12])]
-        bss = next(offset for offset, section in sections
-                   if section[1] == 8 and section[2] & 2 and section[5])
+        # A normal ELF may have no nonempty NOBITS sections. Give each
+        # mutant an explicit four-byte SHF_ALLOC | SHF_WRITE reservation.
+        # Preserve the original section indices, symbols and payloads.
+        table = linked[header[6]:header[6] + header[11] * header[12]]
+        assert header[11] == struct.calcsize('>10I')
         for address in (0x80440000, 0x80448000):
             data = bytearray(linked)
-            struct.pack_into('>I', data, bss + 12, address)
+            data.extend(bytes(-len(data) % 4))
+            struct.pack_into('>I', data, 32, len(data))  # e_shoff
+            struct.pack_into('>H', data, 48, header[12] + 1)  # e_shnum
+            data.extend(table)
+            data.extend(struct.pack('>10I', 0, 8, 3, address, 0, 4, 0, 0, 4, 0))
             bad = root / (hex(address) + '.elf')
             bad.write_bytes(data)
             rejected(lambda: check_elf(bad), 'allocated diagnostic lease')

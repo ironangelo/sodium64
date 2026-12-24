@@ -701,7 +701,7 @@ rsp_wait:
 
     // Update the software-rendered UI
     lw a0, DMEM(FRAMEBUFFER)(t6)
-    j update_menu
+    j clip_frame
     nop
 
 menu_return:
@@ -2051,4 +2051,172 @@ fold_cell_ok:
 fold_return:
     jr ra
     nop
+.popsection
+
+// For a common W1 aperture with a separate upper layer, draw the fixed
+// layer stack once, fill its exterior and then draw unmasked BG3-high.
+// Run only after the previous renderer has stopped. Preserve the UI's a0.
+.pushsection keep.text.clip_check, "ax", @progbits
+.align 3
+clip_frame:
+    jal clip_check
+    nop
+    jal clip_submit
+    nop
+    j update_menu
+    nop
+
+clip_check:
+    move v1, zero
+    lw t1, sect_queues(t5)
+    lw t0, 56(t1)
+    li t2, 0x20021502 // backdrop math, BG2 below BG1/BG3/OBJ
+    bne t0, t2, clip_done
+    lhu t0, 60(t1)
+    bne t0, 0x1508, clip_done
+    lw t0, 52(t1) // W1 for OBJ and backdrop, no W2 or logic
+    li t2, 0x23000012
+    bne t0, t2, clip_done
+    lhu t0, 36(t1) // W1 for BG1/2, no masking of BG3
+    bne t0, 0x33, clip_done
+    lhu t0, 40(t1)
+    bnez t0, clip_done
+    lbu t0, 62(t1)
+    bne t0, 0x40, clip_done
+    lhu t0, 4(t1)
+    bnez t0, clip_done
+    lhu t0, 12(t1)
+    bnez t0, clip_done
+    nop
+    lbu t0, layer_set
+    bnez t0, clip_done
+    nop
+    lbu t0, vblank_line
+    bne t0, 225, clip_done
+    nop
+    lbu t0, fb_border
+    bne t0, 8, clip_done
+    nop
+    lbu t0, hcomp_cgram_event_overflow
+    bnez t0, clip_done
+    nop
+    lhu t0, hcomp_cgram_event_count
+    // There is an extra marker for the open descriptor. An additional
+    // palette event will put the final row before the expected bound.
+    addiu t0, t0, -1
+    addiu t3, t0, -3
+    sltiu t3, t3, 223
+    beqz t3, clip_done
+    sll t0, t0, 6
+    // The producer writes aligned descriptors through KSEG1. Compare
+    // through a read-only KSEG0 alias, invalidating each whole cache line
+    // before first use. All submissions and later edits still use KSEG1.
+    sync
+    lui t2, 0x2000
+    xor t1, t1, t2
+    .irp line, 0,16,32,48
+        cache 0x11, \line(t1)
+    .endr
+    addu t2, t1, t0
+    addiu t3, t1, SECTION_SIZE
+    lbu a1, 63(t1)
+clip_section:
+    .irp line, 0,16,32,48
+        cache 0x11, \line(t3)
+    .endr
+    lbu t0, 63(t3)
+    sltu t7, a1, t0
+    beqz t7, clip_done
+    move a1, t0
+    sltiu t7, a1, 225
+    beqz t7, clip_done
+    lbu t0, 62(t3)
+    bnez t0, clip_done
+    nop
+    // Only the W1 bounds, row end and initial OAM flag may differ.
+    .irp offset, 0,8,16,24,32,40,48,56
+        ld t0, \offset(t1)
+        ld t7, \offset(t3)
+        .if (\offset == 40) || (\offset == 56)
+            dsrl t0, t0, 16
+            dsrl t7, t7, 16
+        .endif
+        bne t0, t7, clip_done
+        nop
+    .endr
+    addiu t3, t3, SECTION_SIZE
+    bne t3, t2, clip_section
+    nop
+    bne a1, 224, clip_done
+    lbu t0, 44(t1)
+
+    // Prove every tile of the unscrolled BG3 is high priority, including
+    // the partial last row after the renderer's vertical offset.
+    andi t0, t0, 0x7c
+    sll t0, t0, 9
+    la t3, vram
+    addu t3, t3, t0
+    addiu a1, t3, 29*64
+    dli t7, 0x2000200020002000
+clip_tiles:
+    ld t0, 0(t3)
+    ld v0, 8(t3)
+    and t0, t0, v0
+    ld v0, 16(t3)
+    and t0, t0, v0
+    ld v0, 24(t3)
+    and t0, t0, v0
+    and t0, t0, t7
+    bne t0, t7, clip_done
+    addiu t3, t3, 32
+    bne t3, a1, clip_tiles
+    nop
+    subu v1, t2, t1
+clip_done:
+    jr ra
+    nop
+
+// The previous renderer has stopped. Publish only the accepted queue.
+clip_submit:
+    lui t3, 0xa400
+    bnez v1, clip_enable
+    nop
+    lbu t0, LAYER_CHART+128(t3)
+    beq t0, 6, clip_done
+    nop
+    la t0, rsp_mode7_text_start + 0x3A8
+    sw t0, OVERLAY_MODE7_SRC(t3)
+    li t0, 0x06808109
+    li t1, 0x08824948
+    b clip_chart
+    lui t2, 0x8346
+clip_enable:
+    lw t1, sect_queues(t5)
+    sw v1, CLIP_BYTES(t3)
+    lbu t0, 63(t1)
+    sw t0, CLIP_FIRST_END(t3)
+    la t0, rsp_clip_text_start
+    sw t0, OVERLAY_MODE7_SRC(t3)
+    lhu t0, 38(t1)
+    sh zero, 38(t1)
+    sh t0, 40(t1)
+    li t0, 0x17
+    sb t0, 57(t1)
+    sb zero, 58(t1)
+    sb zero, 59(t1)
+    sb zero, 60(t1)
+    li t0, 224
+    sb t0, 63(t1)
+    // Preserve the sub/main order including both priorities of BG2.
+    // BG2 first loads the regular overlay even after a Mode 7 frame.
+    // Token 40 now loads the clip renderer. It restores the regular
+    // overlay directly into the BG3-high pass before the terminator.
+    li t0, 0x09498081
+    li t1, 0x08824883
+    lui t2, 0x4000
+clip_chart:
+    sw t0, LAYER_CHART+128(t3)
+    sw t1, LAYER_CHART+132(t3)
+    jr ra
+    sw t2, LAYER_CHART+136(t3)
 .popsection

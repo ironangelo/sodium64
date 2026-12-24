@@ -85,6 +85,7 @@ read_iomap:
     // Keep the bottom table contiguous for DMA and HDMA. The empty
     // $2800-$3FFF interval needs no per-address handler pointers.
     .word read_unk:(0x27FF - 0x2183)
+.globl read_iomap_high
 read_iomap_high:
     .word read_unk:0x14 // 0x4000-0x4013
     .word read_unk, read_unk, read_joya, read_joyb // 0x4014-0x4017

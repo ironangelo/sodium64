@@ -52,6 +52,7 @@ jobs:
         run: |
           python3 scripts/test_io_ranges.py build/sodium64.elf
           python3 scripts/test_cpu_lda16_io.py build/sodium64.elf
+          python3 scripts/test_cpu_abs_io.py build/sodium64.elf
 
       - name: Check linked video and audio initialization for all TV types
         run: python3 scripts/test_ntsc_cadence.py build/sodium64.elf

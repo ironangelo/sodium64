@@ -256,6 +256,7 @@ cpu_tcs: // TCS
 cpu_lda8: // LDA op (8-bit)
     // Load a value to the accumulator and set flags (8-bit)
     MEM_READ8
+lda8_store:
     sb v0, accumulator + 1
     j set_nz8
     move a0, v0
@@ -274,12 +275,11 @@ cpu_lda16_abs: // cpu_abs leaves the unsigned operand in v0
     // Both bytes must be inside the low I/O table, on the same map page.
     addiu t0, v0, -0x2100
     sltiu t1, t0, 0x6FF
-    bnez t1, lda16_check_io
+    bnez t1, lda16_low_io
     sll t0, t0, 2
-    b cpu_lda16
-    nop
+    b lda16_high
+    addiu t0, v0, -0x4000
 
-.align 5
 cpu_ldx8: // LDX op (8-bit)
     // Load a value to register X and set flags (8-bit)
     MEM_READ8
@@ -287,7 +287,6 @@ cpu_ldx8: // LDX op (8-bit)
     j set_nz8
     move a0, v0
 
-.align 5
 cpu_ldx16: // LDX op (16-bit)
     // Load a value to register X and set flags (16-bit)
     MEM_READ16
@@ -295,7 +294,6 @@ cpu_ldx16: // LDX op (16-bit)
     j set_nz16
     move a0, v0
 
-.align 5
 cpu_ldy8: // LDY op (8-bit)
     // Load a value to register Y and set flags (8-bit)
     MEM_READ8
@@ -303,7 +301,6 @@ cpu_ldy8: // LDY op (8-bit)
     j set_nz8
     move a0, v0
 
-.align 5
 cpu_ldy16: // LDY op (16-bit)
     // Load a value to register Y and set flags (16-bit)
     MEM_READ16
@@ -311,39 +308,32 @@ cpu_ldy16: // LDY op (16-bit)
     j set_nz16
     move a0, v0
 
-.align 5
 cpu_stz8: // STZ op (8-bit)
     // Store zero to memory (8-bit)
-    li a1, 0
-    MEM_WRITE8
-    j cpu_execute
-    nop
+    b store8
+    move a1, zero
 
-.align 5
 cpu_stz16: // STZ op (16-bit)
     // Store zero to memory (16-bit)
-    li a1, 0
-    MEM_WRITE16
-    j cpu_execute
-    nop
+    b store16
+    move a1, zero
 
-.align 5
 cpu_sta8: // STA op (8-bit)
     // Store the accumulator to memory (8-bit)
     lbu a1, accumulator + 1
+store8:
     MEM_WRITE8
     j cpu_execute
     nop
 
-.align 5
 cpu_sta16: // STA op (16-bit)
     // Store the accumulator to memory (16-bit)
     lhu a1, accumulator
+store16:
     MEM_WRITE16
     j cpu_execute
     nop
 
-.align 5
 cpu_stx8: // STX op (8-bit)
     // Store register X to memory (8-bit)
     lbu a1, register_x + 1
@@ -351,7 +341,6 @@ cpu_stx8: // STX op (8-bit)
     j cpu_execute
     nop
 
-.align 5
 cpu_stx16: // STX op (16-bit)
     // Store register X to memory (16-bit)
     lhu a1, register_x
@@ -359,7 +348,6 @@ cpu_stx16: // STX op (16-bit)
     j cpu_execute
     nop
 
-.align 5
 cpu_sty8: // STY op (8-bit)
     // Store register Y to memory (8-bit)
     lbu a1, register_y + 1
@@ -367,12 +355,71 @@ cpu_sty8: // STY op (8-bit)
     j cpu_execute
     nop
 
-.align 5
 cpu_sty16: // STY op (16-bit)
     // Store register Y to memory (16-bit)
     lhu a1, register_y
     MEM_WRITE16
     j cpu_execute
+    nop
+
+// cpu_abs leaves the unsigned operand in v0. A normal ROM, RAM or SRAM
+// page may have the same low address. Preserve the memory path there.
+.macro CHECK_IO_PAGE fallback
+    srl t1, s0, 13
+    sll t1, t1, 2
+    lw t1, memory_map(t1)
+    lbu t2, io_disable
+    or t1, t1, t2
+    bnez t1, \fallback
+    andi a0, s0, 0xFFFF
+.endm
+
+.globl cpu_sta8_abs
+.globl cpu_stz8_abs
+cpu_stz8_abs:
+    b store8_abs
+    move a1, zero
+cpu_sta8_abs:
+    lbu a1, accumulator + 1
+store8_abs:
+    addiu t0, v0, -0x2100
+    sltiu t1, t0, 0x4380 - 0x2100
+    beqz t1, store8
+    sll t0, t0, 2
+    // The write table packs $4000-$437F immediately after $2100-$27FF.
+    sltiu t1, t0, (0x2800 - 0x2100) * 4
+    bnez t1, store8_io
+    sltiu t1, t0, (0x4000 - 0x2100) * 4
+    bnez t1, store8
+    addiu t0, t0, -(0x4000 - 0x2800) * 4
+store8_io:
+    CHECK_IO_PAGE store8
+    lw t9, write_iomap(t0)
+    jalr t9
+    addiu s5, s5, RAM_CYCLE - IO_CYCLE
+    j cpu_execute
+    addiu s5, s5, -RAM_CYCLE
+
+.globl cpu_lda8_abs
+cpu_lda8_abs:
+    addiu t0, v0, -0x4000
+    sltiu t1, t0, 0x380 // High I/O table, $4000 through $437F
+    beqz t1, cpu_lda8
+    sll t0, t0, 2
+    CHECK_IO_PAGE cpu_lda8
+    lw t9, read_iomap_high(t0)
+    jalr t9
+    addiu s5, s5, RAM_CYCLE - IO_CYCLE
+    b lda8_store
+    addiu s5, s5, -RAM_CYCLE
+
+lda16_high:
+    // Both bytes must be within the high table on one mapped page.
+    sltiu t1, t0, 0x37F
+    beqz t1, cpu_lda16
+    sll t0, t0, 2
+    la s1, read_iomap_high
+    b lda16_check_io
     nop
 
 .align 5
@@ -776,19 +823,13 @@ cpu_mvn16: // MVN ss,dd (16-bit)
 
 .pushsection keep.text.lda16_io, "ax", @progbits
 .align 4
+lda16_low_io:
+    la s1, read_iomap
 lda16_check_io:
-    // A ROM, RAM or SRAM bank can have the same low address.
-    srl t1, s0, 13
-    sll t1, t1, 2
-    lw t1, memory_map(t1)
-    lbu t2, io_disable
-    or t1, t1, t2
-    bnez t1, cpu_lda16
-    andi a0, s0, 0xFFFF
+    CHECK_IO_PAGE cpu_lda16
 
     // Keep the two calls and the cycle count visible inside each handler.
     // MEM_READ16 charges both RAM bytes between the two read exceptions.
-    la s1, read_iomap
     addu s1, s1, t0
     lw t9, 0(s1)
     jalr t9

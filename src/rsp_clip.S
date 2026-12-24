@@ -112,12 +112,13 @@ clip_end:
     sw t2, 12(t1)
     bgezal zero, clip_send
     addiu t1, t1, 16
-    // Restore the regular BG overlay and draw the unclipped high layer.
-    // The CPU proved BG3 has no low-priority tiles. Supply the flag
-    // normally set when that pass encounters a high-priority tile.
+    // Restore the regular BG overlay. The CPU submits mask 0x17 for
+    // an unmasked high BG3, or 0x16 if BG3 already drew under the mask.
+    // Resume at BG3-high in the former and disabled BG1 in the latter.
     li t0, 0x2000
     sh t0, PRIO_CHECKS+4
-    li t3, 2
+    andi t3, s7, 1
+    sll t3, t3, 1
     jr t9
     li v0, 0x46
 clip_send:

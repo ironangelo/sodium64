@@ -627,12 +627,14 @@ skip_reset:
     sb t6, queue_id
     lw t0, sect_queues(t6)
     lw t1, oam_queues(t6)
-    sw t0, section_ptr
+    lui t3, %hi(section_ptr)
+    lw a0, %lo(section_ptr)(t3)
+    sw t0, %lo(section_ptr)(t3)
     sw t1, oam_ptr
 
-    // Set initial values for palette conversion
-    lbu t0, brightness
+    // Use the completed queue to select the palette conversion.
     lw v1, pal_queues(t5)
+    jal prepare_palette
     addi v1, v1, 0x7F8
     li t6, 0x1FE
 
@@ -670,6 +672,7 @@ update_dpal:
     bnez t6, update_dpal
     addi v1, v1, -8
 
+palette_ready:
     // Reset and copy the VRAM dirty table to the queue for the next frame
     la t0, vram_table
     lw t1, dirty_queues(t5)
@@ -723,7 +726,8 @@ menu_return:
     // Update/reset values for the next frame
     lbu t0, layer_set
     lbu t1, fb_border
-    lhu t2, cur_line
+    jal submitted_height
+    nop
     lw t3, sect_queues(t5)
     lw t7, oam_queues(t5)
     srl t0, t0, 2
@@ -2053,8 +2057,8 @@ fold_return:
     nop
 .popsection
 
-// For a common W1 aperture with a separate upper layer, draw the fixed
-// layer stack once, fill its exterior and then draw unmasked BG3-high.
+// Draw the common W1 stack once. An unmasked BG3-high goes after
+// the exterior fill. If BG3 shares the mask, draw both passes before it.
 // Run only after the previous renderer has stopped. Preserve the UI's a0.
 .pushsection keep.text.clip_check, "ax", @progbits
 .align 3
@@ -2071,7 +2075,7 @@ clip_check:
     lw t1, sect_queues(t5)
     lw t0, 56(t1)
     li t2, 0x20021502 // backdrop math, BG2 below BG1/BG3/OBJ
-    bne t0, t2, clip_done
+    bne t0, t2, clip_masked
     lhu t0, 60(t1)
     bne t0, 0x1508, clip_done
     lw t0, 52(t1) // W1 for OBJ and backdrop, no W2 or logic
@@ -2079,6 +2083,25 @@ clip_check:
     bne t0, t2, clip_done
     lhu t0, 36(t1) // W1 for BG1/2, no masking of BG3
     bne t0, 0x33, clip_done
+    nop
+    b clip_common
+    nop
+clip_masked:
+    // BG2, BG3 and OBJ use the same W1 with no subscreen. Require
+    // black outside. Any nonzero fixed operand must be resolved first.
+    lw t0, 56(t1)
+    li t2, 0xb3001600
+    bne t0, t2, clip_done
+    lhu t0, 60(t1)
+    bne t0, 0x1608, clip_done
+    lw t0, 52(t1)
+    li t2, 0x33000002
+    bne t0, t2, clip_done
+    lw t0, 36(t1)
+    lui t2, 0x0333
+    bne t0, t2, clip_done
+    nop
+clip_common:
     lhu t0, 40(t1)
     bnez t0, clip_done
     lbu t0, 62(t1)
@@ -2148,6 +2171,8 @@ clip_section:
     bne t3, t2, clip_section
     nop
     bne a1, 224, clip_done
+    lbu t0, 58(t1)
+    beq t0, 0x16, clip_accept
     lbu t0, 44(t1)
 
     // Prove every tile of the unscrolled BG3 is high priority, including
@@ -2171,6 +2196,7 @@ clip_tiles:
     addiu t3, t3, 32
     bne t3, a1, clip_tiles
     nop
+clip_accept:
     subu v1, t2, t1
 clip_done:
     jr ra
@@ -2181,8 +2207,8 @@ clip_submit:
     lui t3, 0xa400
     bnez v1, clip_enable
     nop
-    lbu t0, LAYER_CHART+128(t3)
-    beq t0, 6, clip_done
+    lbu t0, LAYER_CHART+136(t3)
+    beq t0, 0x83, clip_done
     nop
     la t0, rsp_mode7_text_start + 0x3A8
     sw t0, OVERLAY_MODE7_SRC(t3)
@@ -2200,13 +2226,22 @@ clip_enable:
     lhu t0, 38(t1)
     sh zero, 38(t1)
     sh t0, 40(t1)
-    li t0, 0x17
-    sb t0, 57(t1)
+    lbu t2, 58(t1)
     sb zero, 58(t1)
     sb zero, 59(t1)
     sb zero, 60(t1)
     li t0, 224
     sb t0, 63(t1)
+    bne t2, 0x16, clip_upper
+    sb t2, 57(t1)
+    // Preserve Mode 1 order, omitting disabled BG1. Clip after BG3.
+    li t0, 0x06808109
+    li t1, 0x82498346
+    b clip_chart
+    lui t2, 0x4000
+clip_upper:
+    li t0, 0x17
+    sb t0, 57(t1)
     // Preserve the sub/main order including both priorities of BG2.
     // BG2 first loads the regular overlay even after a Mode 7 frame.
     // Token 40 now loads the clip renderer. It restores the regular
@@ -2219,4 +2254,219 @@ clip_chart:
     sw t1, LAYER_CHART+132(t3)
     jr ra
     sw t2, LAYER_CHART+136(t3)
+.popsection
+
+// One TLUT is shared by all layers. With full brightness, a black backdrop
+// and a constant fixed operand, subtract only when palette ownership is
+// provably disjoint. Never touch the guest CGRAM or the raw event stream.
+// a0 points past the open descriptor, v1 to the last palette entry.
+// Return for normal conversion, or write once and jump to palette_ready.
+.pushsection keep.text.fixed_subtract, "ax", @progbits
+.align 3
+// A late forced blank submits the frame before VBlank. The final
+// make_section already opened the blank descriptor and emitted its
+// palette marker. Close that descriptor so the RSP clears the tail
+// instead of showing stale rows from the last use of the framebuffer.
+prepare_palette:
+    lbu t0, frame_done
+    beqz t0, fixed_subtract
+    nop
+    lbu t0, vblank_line
+    addiu t0, t0, -1
+    sb t0, -1(a0)
+fixed_subtract:
+    lbu t0, brightness
+    bne t0, 16, fixed_return
+    addiu a0, a0, -SECTION_SIZE
+    lw t1, sect_queues(t5)
+    sltu t0, t1, a0
+    beqz t0, fixed_done
+    lhu t6, 38(t1)
+    beqz t6, fixed_done
+    lbu t3, 43(t1)
+    // A single TLUT cannot represent an intervening palette change.
+    lbu t0, hcomp_cgram_event_overflow
+    bnez t0, fixed_done
+    subu t7, a0, t1
+    lhu t0, hcomp_cgram_event_count
+    srl t7, t7, 6
+    addiu t7, t7, 1
+    bne t0, t7, fixed_done
+    nop
+    // A fixed scroll aligned to a horizontal screen, with the visible
+    // rows wholly within a single map. RSP draw_row adds one to VOFS.
+    lhu a1, 2(t1)
+    andi t0, a1, 255
+    bnez t0, fixed_done
+    lhu v0, 10(t1)
+    addiu t0, v0, 1
+    andi t0, t0, 255
+    sltiu t0, t0, 33
+    beqz t0, fixed_done
+    nop
+    lbu t0, vblank_line
+    bne t0, 225, fixed_done
+    nop
+    // Read the relevant cache lines per descriptor through a
+    // read-only alias. Keep all CPU and RSP handoff writes uncached.
+    sync
+    lui t0, 0x2000
+    xor t2, t1, t0
+    xor a0, a0, t0
+fixed_section:
+    cache 0x11, 0(t2)
+    cache 0x11, 32(t2)
+    cache 0x11, 48(t2)
+    // Mode 1 with either priority ordering. Only BG2, BG3 and OBJ
+    // may be enabled. BG3 and the low OBJ palettes bypass math.
+    lbu t0, 61(t2)
+    beq t0, 1, fixed_mode
+    nop
+    bne t0, 8, fixed_done
+    nop
+fixed_mode:
+    lhu t0, 2(t2)
+    bne t0, a1, fixed_done
+    lhu t0, 10(t2)
+    bne t0, v0, fixed_done
+    lhu t0, 38(t2)
+    bne t0, t6, fixed_done
+    lhu t0, 40(t2)
+    bnez t0, fixed_done
+    lbu t0, 43(t2)
+    bne t0, t3, fixed_done
+    lbu t0, 55(t2)
+    andi t0, t0, 0xfd
+    bnez t0, fixed_done
+    lhu t0, 56(t2)
+    // Full subtraction on BG2, OBJ and backdrop. No subscreen.
+    andi t0, t0, 0xf6ff
+    li t7, 0xb200
+    bne t0, t7, fixed_done
+    lbu t0, 58(t2)
+    andi t0, t0, 0xe9
+    bnez t0, fixed_done
+    addiu t2, t2, SECTION_SIZE
+    bne t2, a0, fixed_section
+    nop
+
+    // BG2SC bits 0 and 1 select a second horizontal or vertical
+    // screen. Use the same 2 KiB page layout as the RSP.
+    andi t0, t3, 0x7c
+    sll t0, t0, 9
+    andi t1, t3, 1
+    sll t7, t1, 8
+    and t7, t7, a1
+    sll t7, t7, 3
+    addu t0, t0, t7
+    andi t3, t3, 2
+    beqz t3, fixed_base
+    addiu t7, v0, 1
+    andi t7, t7, 256
+    sllv t7, t7, t1
+    sll t7, t7, 3
+    addu t0, t0, t7
+fixed_base:
+    li t3, 0xf800
+    sltu t3, t3, t0
+    bnez t3, fixed_done
+    nop
+    la t3, vram
+    addu t0, t0, t3
+    addiu t2, t0, 2048
+    // Every tile must use palette 2..7, leaving colors 0..31 to BG3.
+    dli t3, 0x0800080008000800
+fixed_tiles:
+    move t1, t3
+    .irp off, 0,8,16,24
+        ld t7, \off(t0)
+        dsrl a1, t7, 1
+        or a1, a1, t7
+        and t1, t1, a1
+    .endr
+    bne t1, t3, fixed_done
+    addiu t0, t0, 32
+    bne t0, t2, fixed_tiles
+    nop
+
+    // Black minus the fixed operand saturates to black even outside
+    // the visible iris. Clear only the handed backdrop operand.
+    lui t0, 0x2000
+    xor a0, a0, t0
+    lw t1, sect_queues(t5)
+fixed_backdrop:
+    sh zero, 38(t1)
+    addiu t1, t1, SECTION_SIZE
+    bne t1, a0, fixed_backdrop
+    nop
+    // Avoid reading uncached TLUT memory. Convert from the original
+    // BGR555 data and apply the fixed operand before the only two stores.
+    srl a0, t6, 11
+    andi v0, t6, 0x07c0
+    srl v0, v0, 1
+    andi t7, t6, 0x003e
+    sll t7, t7, 9
+    li t6, 510
+fixed_color:
+    lhu t1, cgram(t6)
+    andi t0, t1, 0x001f
+    andi t2, t1, 0x03e0
+    andi t3, t1, 0x7c00
+    sltiu t1, t6, 384
+    beqz t1, fixed_math
+    addiu t1, t6, -64
+    sltiu t1, t1, 192
+    beqz t1, fixed_pack
+    nop
+fixed_math:
+    subu t0, t0, a0
+    subu t2, t2, v0
+    bgez t0, 1f
+    subu t3, t3, t7
+    move t0, zero
+1:
+    bgez t2, 2f
+    nop
+    move t2, zero
+2:
+    bgez t3, fixed_pack
+    nop
+    move t3, zero
+fixed_pack:
+    sll t0, t0, 11
+    sll t2, t2, 1
+    srl t3, t3, 9
+    or t2, t2, t0
+    or t2, t2, t3
+    ori t2, t2, 1
+    sll t3, t2, 16
+    or t2, t2, t3
+    sw t2, 0(v1)
+    sw t2, 4(v1)
+    addiu t6, t6, -2
+    bnez t6, fixed_color
+    addiu v1, v1, -8
+    b palette_ready
+    nop
+fixed_done:
+    lbu t0, brightness
+fixed_return:
+    jr ra
+    nop
+
+// Normal submissions end at cur_line. Extend early ones to the
+// visible limit, keeping the original end if SETINI shortened it.
+submitted_height:
+    lhu t2, cur_line
+    lbu t3, frame_done
+    beqz t3, 1f
+    nop
+    lbu t3, vblank_line
+    sltu t7, t2, t3
+    beqz t7, 1f
+    nop
+    move t2, t3
+1:
+    jr ra
+    nop
 .popsection

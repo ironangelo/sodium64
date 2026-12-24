@@ -622,6 +622,8 @@ skip_reset:
     la t1, skip_emulate
     bnez t0, ignore_frame
     sb t0, (t1)
+    jal fold_black_main
+    nop
     sb t6, queue_id
     lw t0, sect_queues(t6)
     lw t1, oam_queues(t6)
@@ -1925,5 +1927,128 @@ layer_guard:
     sb t3, -2(t1)
     sb t0, 62(t1)
     b section_init
+    nop
+.popsection
+
+// The two screens normally share a draw list. For full addition onto a
+// black main screen, BG2 already is the result wherever OBJ is absent.
+// Suppress the occluding BG1 only in the last completed section, after
+// proving its entire map black or transparent. Never change live PPU state.
+// t5 selects the submitted queue. Preserve t4 (return), t5 and t6.
+.pushsection .text.fold_black_main, "ax", @progbits
+.align 4
+fold_black_main:
+    // make_section opened one extra descriptor after closing the picture.
+    lw t2, section_ptr
+    lw t3, sect_queues(t5)
+    addiu t2, t2, -2*SECTION_SIZE
+    sltu t0, t2, t3
+    bnez t0, fold_return
+    nop
+    lw t0, 56(t2) // CGADSUB, TS, TM, TSW
+    li t7, 0x21021300 // Add BG2 to BG1 and backdrop, leave OBJ alone
+    bne t0, t7, fold_return
+    lbu t0, 55(t2) // CGWSEL
+    bne t0, 2, fold_return
+    lhu t0, 60(t2) // TMW off, Mode 1, 8x8 tiles
+    bne t0, 1, fold_return
+    lbu t0, 63(t2)
+    bne t0, 224, fold_return
+    nop
+    lbu t0, layer_set
+    bnez t0, fold_return
+    nop
+    lbu t0, vblank_line
+    bne t0, 225, fold_return
+    lhu t0, 38(t2)
+    bnez t0, fold_return
+    lhu t0, 40(t2)
+    bnez t0, fold_return
+    lbu t0, 52(t2)
+    andi t0, t0, 0xf0
+    bnez t0, fold_return
+    lbu t0, 42(t2) // BG1SC, one 32x32 map
+    andi t0, t0, 3
+    bnez t0, fold_return
+    lbu t0, 62(t2)
+    bnez t0, fold_return
+    lbu t0, 62(t3)
+    bne t0, 0x40, fold_return
+    lbu t0, 50(t3)
+    lbu t7, 50(t2)
+    bne t0, t7, fold_return
+    andi t0, t0, 0xe0
+    bnez t0, fold_return
+    nop
+    // Require exactly one OAM snapshot, taken at the start of the frame.
+    lw t3, oam_queues(t5)
+    lw t0, oam_ptr
+    addiu t3, t3, 0x220
+    bne t0, t3, fold_return
+    nop
+
+    // Only palettes 1..7 may contribute BG1 pixels. Reject color early.
+    la t3, cgram+32
+    addiu a0, t3, 224
+    dli t1, 0x7fff7fff7fff7fff
+fold_pal:
+    ld t0, 0(t3)
+    addiu t3, t3, 8
+    and t0, t0, t1
+    bnez t0, fold_return
+    nop
+    bne t3, a0, fold_pal
+    nop
+
+    // An 8/16 sprite can wrap into the top starting at y=241.
+    lw t3, oam_queues(t5)
+    addiu a0, t3, 512
+fold_obj:
+    lw t0, 0(t3)
+    addiu t3, t3, 4
+    andi t7, t0, 0x3000
+    beq t7, 0x3000, fold_next
+    srl t0, t0, 24
+    addiu t0, t0, -224
+    sltiu t0, t0, 17
+    beqz t0, fold_return
+    nop
+fold_next:
+    bne t3, a0, fold_obj
+    nop
+    // Palette 0 can only be referenced by an empty tile zero.
+    lhu t0, 16(t2)
+    andi t0, t0, 7
+    sll t0, t0, 13
+    la t3, vram
+    addu t0, t0, t3
+    ld t7, 0(t0)
+    ld t1, 8(t0)
+    or t1, t1, t7
+    ld t7, 16(t0)
+    or t1, t1, t7
+    ld t7, 24(t0)
+    or t1, t1, t7
+    bnez t1, fold_return
+    lbu t0, 42(t2)
+    andi t0, t0, 0x7c
+    sll t0, t0, 9
+    addu t3, t3, t0
+    addiu a0, t3, 2048
+fold_cells:
+    lhu t0, 0(t3)
+    addiu t3, t3, 2
+    andi t7, t0, 0x1c00
+    bnez t7, fold_cell_ok
+    andi t0, t0, 1023
+    bnez t0, fold_return
+    nop
+fold_cell_ok:
+    bne t3, a0, fold_cells
+    nop
+    li t0, 0x12
+    sb t0, 58(t2) // TM: keep BG2 and OBJ
+fold_return:
+    jr ra
     nop
 .popsection

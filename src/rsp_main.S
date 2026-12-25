@@ -545,9 +545,8 @@ draw_bg:
     bnez t1, next_layer
 
     // Set parameters based on the BG type
-    srl t2, t0, 2
-    andi s4, t2, 0x3
-    sll t9, s4, 2 // Jump index
+    andi t9, t0, 0xC // Jump index (dead on the skipped-priority path)
+    srl s4, t9, 2
     addi s4, s4, 3 // Character shift
 
     // Check if the BG type or character base changed
@@ -556,7 +555,15 @@ draw_bg:
     srl t0, t0, t1
     andi t0, t0, 0x7
     sll t0, t0, 13
-    or t0, t0, s4
+bg_palette_base_tag:
+    // The low three CACHE_BASES bits are metadata, excluded by 8-byte
+    // character-DMA alignment and 64-byte dirty-block indexing. Regular
+    // types retain their historic tags 4/5/6; Mode 0 is always 2bpp and
+    // uses unique nonzero tag 3. A mode-bank change invalidates this BG.
+    sltiu t1, s3, 16
+    subu t1, s4, t1
+    or t0, t0, t1
+bg_palette_base_compare:
     lhu t1, CACHE_BASES(s2)
     beq t0, t1, load_cache
     sh t0, CACHE_BASES(s2)
@@ -589,10 +596,10 @@ get_offsets:
     // Start on the tile row containing the first scissored line. Applying
     // the mask before adding the two offsets draws a fully clipped row
     // whenever their low bits carry. k0 already includes deferred lines.
+bg_start_row:
     add t0, s5, k0
     andi t0, t0, 0x7
     sub s1, k0, t0
-    nop // Keep the renderer overlay and shared suffix at fixed addresses.
     li v1, 0xFFFF
 
 draw_row:
@@ -654,12 +661,11 @@ load_screen:
 
     // Check if windows are enabled for the layer. The current renderer still
     // combines Main/Sub enables; exact screen separation belongs to H-COMP.
+bg_window_mask:
     lbu t0, TMW
     lbu t1, TSW
-    srl t2, s2, 1
-    lbu t2, SHIFT_TABLE(t2)
     or t0, t0, t1
-    and t0, t0, t2
+    and t0, t0, a3 // Original BG enable bit, preserved by the row helpers.
     bnez t0, bg_windows
     li t8, 0 // Span-byte index
 
@@ -676,8 +682,6 @@ bg_windows:
     lbu t0, WIN_COUNT
     beqz t0, finish_row
     li t8, 0
-    nop
-    nop
 
 next_segment:
     // Set some values for updating segment bounds
@@ -753,6 +757,7 @@ skip_small:
     jal shared_mirror
 
     // Check if the tile's VRAM is dirty for the current BG
+bg_dirty_address:
     lhu t0, CACHE_BASES(s2)
     sll t1, s8, s4
     add t3, t0, t1
@@ -780,9 +785,11 @@ check_cache:
     move v1, t0
 
     // Skip decoding if the tile is already cached with the same palette
+bg_palette_key:
     srl t2, t6, 5
-    andi t2, t2, 0xE0 // Palette offset
-    ori t0, t2, 0x1 // Cache bit
+    andi t2, t2, 0xE0 // Palette column (bits 5-7)
+    ori t0, t2, 0x1 // Historic palette tag; bank identity in CACHE_BASES
+bg_palette_cache_branch:
     beq t0, t1, skip_decode
     sb t0, TILE_TABLE(s8)
 
@@ -810,8 +817,15 @@ decode_tile16:
     mtc2 t0, $v05, 0
 
 decode_tile4:
-    // Set the palette offset for 4-color tiles
+    // Palette column * 4, plus Mode 0 BG bank * 32 in the high byte.
+    // Only actual 2bpp decode needs the bank; all per-tile cache hits
+    // use the original key instructions and per-BG mode identity above.
+    sltiu t1, s3, 16
+    beqz t1, bg_palette_offset4_mtc2
     sll t0, t2, 5
+    sll t1, s2, 12
+    or t0, t0, t1
+bg_palette_offset4_mtc2:
     mtc2 t0, $v05, 0
 
 decode_tile:

@@ -85,6 +85,8 @@ def color_packets(memory, s):
         cpu.regs[12] = FIRST
         cpu.regs[16:24] = [FIRST, FIRST + height, sx32(base), sx32(commands), 16,
                            sx32(pixels), sx32(limit), sx32(base + 0x5000)]
+        # This direct section-entry fixture bypasses m7_submit's register setup.
+        cpu.regs[6], cpu.regs[3] = 0, 0  # a2=ordinary, v1=unclipped
         cpu.memory_writes.clear()
         cpu.execute(s['m7_section'], s['m7_advance'], 2200)
         expected = b''.join(packet(y, min(8, FIRST + height - y), pixels)
@@ -427,13 +429,13 @@ def rows(main_path, rsp_path):
         cached = cpu.read(s['m7_cached'])
         cpu.execute(s['m7_latch'], s['m7_latched'], 100)
         span, record = s['m7_span'] & 0x1fffffff, 0xb5200 + 16 * y
-        affine = s['m7_affine'] & 0x1fffffff
+        ranges = [(s[k] & 0x1fffffff, 4) for k in ('m7_affine', 'm7_affine_sel', 'm7_flip', 'm7_flip_sel')]
         for addr, size, value in cpu.memory_writes:
             if addr == (s['m7_cached'] & 0x1fffffff):
                 assert cached >> 31 and size == 4 and value == 0
                 continue
             assert (span <= addr <= span + 4 - size or record <= addr <= record + 16 - size
-                    or affine <= addr <= affine + 8 - size)
+                    or any(a <= addr <= a + n - size for a,n in ranges))
 
     def capture(count):
         for i, row in enumerate(data[:count]):
@@ -492,8 +494,8 @@ def rows(main_path, rsp_path):
                 assert any(p <= addr and addr + size <= p + n for p, n in allowed), hex(addr)
         assert stores == [(256 * i + j, 8) for i in changed for j in range(0, 256, 8)]
 
-    for y, mode, sel in [(-1, 7, 0xc0), (240, 7, 0xc0), (0, 1, 0xc0), (0, 7, 0xc1),
-                         (0, 7, 1), (0, 7, 0x80), (0, 6, 0)]:
+    for y, mode, sel in [(-1, 7, 0xc0), (240, 7, 0xc0), (0, 1, 0xc0), (0, 7, 0xc2),
+                         (0, 7, 3), (0, 7, 0x80), (0, 6, 0)]:
         latch(y, data[0], mode, sel)
         assert not cpu.memory_writes
     for a, b, c in [(877, 0, 0), (878, 1, 0), (878, 0, -1)]:

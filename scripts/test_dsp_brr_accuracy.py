@@ -43,7 +43,7 @@ def run(cpu,s,case,voice=0,address=0x200,chunk=0):
     cpu.write(s['apu_ram']+address,(shift<<4)|(filter<<2),1)
     cpu.write(s['apu_ram']+((address+chunk*2+1)&65535),packed>>8,1)
     cpu.write(s['apu_ram']+((address+chunk*2+2)&65535),packed&255,1)
-    buffer=s['cur_samples']+8*voice
+    buffer=s['cur_samples']+16*voice
     for offset,value in ((0,p1),(2,p2),(4,0),(6,0)):cpu.write(buffer+offset,value,2)
     cpu.pattern();cpu.regs[8]=address;cpu.regs[10]=chunk<<14
     cpu.regs[14]=voice;cpu.regs[24]=16*voice+(s['mode_funcs'] if 'dsp_voice_base' in s else 0)
@@ -118,24 +118,24 @@ def aram_wrap_check(memory,s):
                 cpu.write(ram+((address+1)&65535),0x12,1)
                 cpu.write(ram+((address+2)&65535),0x34,1)
                 cpu.write(s['cur_addrs']+voice*16,old,2)
-                for i in range(4):cpu.write(s['cur_samples']+voice*8+i*2,0,2)
+                for i in range(4):cpu.write(s['cur_samples']+voice*16+i*2,0,2)
                 cpu.pattern();cpu.regs[10]=0x10000;cpu.regs[14]=voice;cpu.regs[24]=voice*16
                 begin();cpu.execute(s['decode_chunk'],stop=s['mix_sample'])
                 check_reads([(old,1,flags),(address,1,0x80),
                              ((address+1)&65535,1,0x12),((address+2)&65535,1,0x34)])
                 assert cpu.read(s['cur_addrs']+voice*16,2)==address
-                assert [signed(cpu.read(s['cur_samples']+voice*8+i,2),16) for i in (6,4,2,0)]==[128,256,384,512]
+                assert [signed(cpu.read(s['cur_samples']+voice*16+i,2),16) for i in (6,4,2,0)]==[128,256,384,512]
                 counts['advance']+=1
         cpu.write(ram+0xffff,1,1);cpu.write(s['cur_addrs']+voice*16,0xffff,2)
         cpu.write(s['enabled'],1<<voice,1)
-        samples=cpu.blob(s['cur_samples'],64)
+        samples=cpu.blob(s['dsp_pitches'],128)
         cpu.pattern();cpu.regs[10]=0x10000;cpu.regs[14]=voice
         cpu.regs[24]=voice*16;cpu.regs[29]=1<<voice
         begin();cpu.execute(s['decode_chunk'],stop=s['next_voice'])
         check_reads([(0xffff,1,1)])
         assert cpu.read(s['enabled'],1)==0 and cpu.regs[29]==0
         assert cpu.read(s['cur_addrs']+voice*16,2)==0xffff
-        assert cpu.blob(s['cur_samples'],64)==samples
+        assert cpu.blob(s['dsp_pitches'],128)==samples
         counts['end']+=1
         for directory,source in ((0x20,0),(0xff,0x3f),(0xff,0x40),(0xfe,0x80),(0xfd,0xc0),(0xff,0xff)):
             entry=((directory<<8)+source*4)&65535
@@ -149,7 +149,14 @@ def aram_wrap_check(memory,s):
                 cpu.write(ram+entry+offset+1,target>>8,1)
             cpu.write(s['dsp_addr'],0x4c,1);cpu.write(s['enabled'],0,1)
             cpu.pattern();cpu.regs[5]=1<<voice
+            # KON must clear exactly the selected history and preserve
+            # pitches and all neighboring histories, including voice 7.
+            base=s['dsp_pitches']
+            for j in range(128):cpu.write(base+j,j+1,1)
+            expected=bytearray(cpu.blob(base,128))
+            expected[voice*16+8:voice*16+16]=bytes(8)
             begin();cpu.execute(s['write_dspdata'])
+            assert cpu.blob(base,128)==expected
             check_reads([(entry,2,((target&255)<<8)|(target>>8))])
             assert cpu.read(s['cur_addrs']+voice*16,2)==target
             counts['kon']+=1
@@ -222,7 +229,7 @@ def main():
         try:
             if name=='four_store_extent':
                 try:
-                    run(cpu,s,case,7)
+                    run(CPU(memory.copy()),s,case,7)
                 except AssertionError as error:
                     assert error.args and error.args[0][0]=='decoder wrote outside voice state'
                 else:

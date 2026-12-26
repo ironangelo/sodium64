@@ -24,6 +24,7 @@ def main():
     memory, symbols = load_elf(args.elf)
     cpu = CPU(memory)
     cache = symbols['dsp_pitches']
+    assert symbols['cur_samples'] == cache + 8
     regs = symbols['dsp_regs']
     addr = symbols['dsp_addr']
     assert cache % 16 == 0 and cpu.blob(cache, 128) == bytes(128)
@@ -53,7 +54,7 @@ def main():
     load_instructions = 0
     for voice in range(8):
         cpu.pattern()
-        cpu.regs[24] = voice*16
+        cpu.regs[2] = symbols['mode_funcs'] + voice*16
         cpu.memory_writes.clear()
         steps = cpu.steps
         cpu.execute(entry, stop=symbols['get_pitch_counter'])
@@ -79,7 +80,7 @@ def main():
             high = mixed.read(regs+sample*16+3, 1)
             assert mixed.read(cache+sample*16, 2) == low | (high << 8)
             mixed.pattern()
-            mixed.regs[24] = sample*16
+            mixed.regs[2] = symbols['mode_funcs'] + sample*16
             mixed.execute(entry, stop=symbols['get_pitch_counter'])
             assert mixed.regs[8] == pitch(low, high), 'mixed pitch writes'
 
@@ -96,14 +97,16 @@ def main():
         for raw in range(65536):
             expected = pitch(raw&255, raw>>8)
             cpu.write(cache+16*voice, raw, 2)
+            phase = (raw + 31*voice) & 0xffff
+            cpu.write(symbols['counters']+16*voice, phase, 2)
             cpu.pattern()
-            cpu.regs[24] = 16*voice
+            cpu.regs[2] = symbols['mode_funcs'] + 16*voice
             before = cpu.regs.copy()
             cpu.memory_writes.clear()
             cpu.execute(entry, stop=symbols['get_pitch_counter'])
             assert cpu.regs[8] == expected and not cpu.memory_writes, (voice, raw, cpu.regs[8], expected, cpu.memory_writes)
             assert all(cpu.regs[i] == before[i] for i in range(32) if i not in (8,25))
-            assert cpu.regs[25] & 0xffffffff == (symbols['counters'] + 0x8000) & 0xffff0000
+            assert cpu.regs[25] == phase
 
     for invalid in range(128,256):
         cpu.write(addr, invalid, 1)
@@ -158,7 +161,7 @@ def main():
     def load_check():
         cpu.write(cache+7*16, 0xfffe, 2)
         cpu.pattern()
-        cpu.regs[24] = 7*16
+        cpu.regs[2] = symbols['mode_funcs'] + 7*16
         cpu.execute(entry, stop=symbols['get_pitch_counter'])
         assert cpu.regs[8] == 0x3ffe, 'pitch load mask'
 

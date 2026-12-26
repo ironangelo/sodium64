@@ -1,11 +1,14 @@
 // The three arrays fit between __bss_end and HCOMP_CGRAM_BASE_QUEUE1.
 // RDP/RSP readers use uncached storage. Only the CPU accesses records/tags.
-#define RUN_RECORDS 0x800B5000  // 240 x 16
-#define RUN_PIXELS 0xA00B6000   // 112 x 256 CI8
-#define RUN_TAGS 0x800BD000     // 112 x 16
+#define RUN_RECORDS 0x800B5200  // 240 x 16
+#define RUN_PIXELS 0xA00B6200   // 112 x 256 CI8
+#define RUN_TAGS 0x800BD200     // 240 x 16, shared by mutually exclusive caches
 // Leave the first 64 bytes after the raw palettes for the SP's BG scratch.
 #define RUN_LIST (BG_RECOLOR + 64)
 #define RUN_LIMIT 112
+#if (RUN_RECORDS + 240 * 16 > RUN_PIXELS - 0x20000000) || (RUN_PIXELS - 0x20000000 + RUN_LIMIT * 256 > RUN_TAGS) || (RUN_TAGS + 240 * 16 > HCOMP_CGRAM_BASE_QUEUE1 - 0x20000000)
+#error "Overlapping Mode 7 row data"
+#endif
 #define RUN_MAX_PACKET_BYTES (64 * ((RUN_LIMIT + 7) / 8))
 #if RUN_MAX_PACKET_BYTES > VRAM_TABLE || (RUN_LIST + 64 * RUN_LIMIT) > FRAMEBUFFER1
 #error "Mode 7 commands exceed texture scratch or RDRAM"
@@ -19,20 +22,13 @@
 m7_span: .word 0
 m7_cached: .word 0
 m7_saved: .space 144
+m7_affine: .word 0
+m7_affine_sel: .word 0
 
 m7_capture:
     lbu t0, bg_mode
     andi t0, t0, 15
     xori t0, t0, 7
-    bnez t0, m7_resume
-    nop
-    lbu t0, m7sel
-    xori t0, t0, 0xc0
-    bnez t0, m7_resume
-    nop
-    // At this scale seven steps can cross four 8-pixel tile boundaries.
-    lh t0, m7a
-    slti t0, t0, 878
     bnez t0, m7_resume
     nop
     // Do not generate a texture for forced blank or a disabled BG1.
@@ -52,12 +48,32 @@ m7_capture:
     sltiu t0, t1, 240
     beqz t0, m7_resume
     nop
+    lbu t2, m7sel
+    beqz t2, m7_other
+    xori t0, t2, 0xc0
+    bnez t0, m7_resume
+    nop
+    lh t0, m7a
+    slti t0, t0, 878
+    bnez t0, m7_other
+    nop
     lhu t0, m7b
     lhu t2, m7c
     or t0, t0, t2
-    bnez t0, m7_resume
-    nop
+    bnez t0, m7_other
+    li t2, 0xc0
     la t2, m7_span
+    b m7_record
+    nop
+m7_other:
+    lw t0, m7_affine_sel
+    beq t0, t2, 2f
+    nop
+    sw t2, m7_affine_sel
+    sw zero, m7_affine
+2:
+    la t2, m7_affine
+m7_record:
     lhu t0, 2(t2)
     beq t0, t1, 1f
     sh t3, 2(t2)
@@ -80,15 +96,21 @@ m7_resume:
 // The cache is valid for the same run, all source parameters, and no writes
 // in the 32 KiB occupied by interleaved Mode 7 map and character data.
 m7_prepare:
+    sw zero, DMEM(AFFINE_COUNT)
     lw t0, m7_span
-    beqz t0, m7_skip
+    beqz t0, m7_nomap
     andi t1, t0, 0xffff
     srl t2, t0, 16
     subu t3, t1, t2
     addiu t3, t3, -1
     sltiu t3, t3, RUN_LIMIT
-    beqz t3, m7_skip
+    bnez t3, m7_save
     nop
+m7_nomap:
+    lw t3, m7_affine
+    beqz t3, m7_skip
+    move t0, zero
+m7_save:
     la t3, m7_saved
     sd t8, 128(t3)
     sd t9, 136(t3)
@@ -168,6 +190,8 @@ m7_prepare:
     sw t3, 0(a1)
     sync
 m7_idle:
+    beqz t0, m7_second
+    nop
     lw s2, sect_queues(t5)
     lw s3, dirty_queues(t5)
     lbu s4, fb_border
@@ -287,6 +311,7 @@ m7_next:
     li s3, RUN_LIST
     li s5, RUN_PIXELS
     li s6, FRAMEBUFFER1
+m7_submit:
     addiu s7, s2, 0x5000
     move t4, zero
 m7_section:
@@ -373,8 +398,135 @@ m7_advance:
     b m7_done
     nop
 m7_cancel:
+    sw zero, m7_affine
+    sw zero, m7_cached
+    b m7_cleanup
+    nop
+m7_second:
+    lw v1, m7_cached
     sw zero, m7_cached
 m7_done:
+    lw t0, m7_affine
+    beqz t0, m7_cleanup
+    nop
+    sw zero, m7_affine
+    srl s0, t0, 16
+    andi s1, t0, 0xffff
+    subu t1, s1, s0
+    sltiu t1, t1, 8
+    bnez t1, m7_cleanup
+    nop
+    // The finished queue will only be read up to its published count.
+    // Preserve every event and fall back when the tail is occupied.
+    lhu t1, hcomp_cgram_event_count
+    sltiu t1, t1, 1024
+    beqz t1, m7_cleanup
+    nop
+    lbu t0, hcomp_cgram_event_overflow
+    bnez t0, m7_cleanup
+    nop
+    la t3, m7_saved
+    ld t5, 16(t3)
+    lw s2, sect_queues(t5)
+    lw s3, hcomp_cgram_event_queues(t5)
+    // Preserve 8 KiB of event space, then allow a separate 64-byte
+    // packet for every line plus the worst-case size check in m7_section.
+    // Headers at +6000 end before CI8 at +8000, which ends at +17000.
+    addiu s3, s3, 0x2000
+    addiu s6, s3, 0x4000
+    lbu s4, fb_border
+    addiu s4, s4, 8
+    lw s8, m7_affine_sel
+    li s5, RUN_RECORDS
+    sll t0, s0, 4
+    addu s5, s5, t0
+    addiu t1, s1, -1
+    sll t1, t1, 4
+    li t0, RUN_RECORDS
+    addu t1, t1, t0
+    ld t2, 8(t1)
+    ld t0, 8(s5)
+    beq t0, t2, m7_cleanup
+    move s7, s6
+    // The static map has priority over affine history. If active, its
+    // tags and key remain owned by m7_row. Always project the other run.
+    lw t0, m7_cached
+    bnez t0, m7_dynamic
+    move t8, v1
+
+    // Negative keys describe a lone affine run. Bit 29 is the completed
+    // queue index. Bit 30 certifies the same indices in BOTH queues.
+    sll v1, s0, 16
+    or v1, v1, s1
+    sll t0, s8, 8
+    or v1, v1, t0
+    sll t0, t5, 27
+    or v1, v1, t0
+    lui t0, 0x8000
+    or v1, v1, t0
+    xor t0, t8, v1
+    lui t2, 0xbfff
+    ori t2, t2, 0xffff
+    and t0, t0, t2
+    lui t2, 0x2000
+    addiu t1, t1, 16
+    bne t0, t2, m7_new_tags
+    move t2, s5
+    li t3, RUN_TAGS
+1:
+    ld a0, 0(t2)
+    ld a1, 0(t3)
+    ld a2, 8(t2)
+    ld a3, 8(t3)
+    bne a0, a1, m7_new_tags
+    addiu t2, t2, 16
+    bne a2, a3, m7_new_tags
+    addiu t3, t3, 16
+    bne t2, t1, 1b
+    nop
+    lw t2, dirty_queues(t5)
+    addiu t3, t2, 512
+2:
+    ld a0, 0(t2)
+    ld a1, 8(t2)
+    or a0, a0, a1
+    bnez a0, m7_project_line
+    addiu t2, t2, 16
+    bne t2, t3, 2b
+    nop
+    lui t0, 0x4000
+    and t8, t8, t0
+    beqz t8, m7_project_line
+    or v1, v1, t0
+    // Only reuse this queue's own CI8 tail. Rebuild all palette, geometry
+    // and output commands. The producer may start writing the other queue.
+    sw v1, m7_cached
+    b m7_submit
+    addiu s5, s6, 0x2000
+m7_new_tags:
+    move t2, s5
+    li t3, RUN_TAGS
+1:
+    ld a0, 0(t2)
+    ld a1, 8(t2)
+    addiu t2, t2, 16
+    sd a0, 0(t3)
+    sd a1, 8(t3)
+    bne t2, t1, 1b
+    addiu t3, t3, 16
+    b m7_project_line
+    nop
+m7_dynamic:
+    move v1, zero
+m7_project_line:
+    beqz s8, 1f
+    move t9, zero
+    lui t9, 0xfc00
+1:
+    move t4, s0
+    b m7_project
+    nop
+m7_cleanup:
     sync
     la t3, m7_saved
     ld t8, 128(t3)
@@ -407,4 +559,102 @@ m7_continue:
     li t0, 0x40
     j frame_mask
     lui t1, 0xa430
+m7_project:
+    lh t0, 0(s5)
+    lh t1, 2(s5)
+    lh t2, 4(s5)
+    lh t3, 6(s5)
+    lh t5, 8(s5)
+    lh t6, 10(s5)
+    lh t7, 12(s5)
+    lh t8, 14(s5)
+    subu t0, t0, t2
+    subu t1, t1, t3
+    srl a0, t0, 3
+    srl a1, t1, 3
+    andi a0, a0, 1024
+    andi a1, a1, 1024
+    andi t0, t0, 1023
+    andi t1, t1, 1023
+    subu t0, t0, a0
+    subu t1, t1, a1
+    mult t0, t5
+    li a2, -64
+    sll t2, t2, 8
+    sll t3, t3, 8
+    mflo a0
+    and a0, a0, a2
+    addu t2, t2, a0
+    mult t0, t7
+    addiu a3, t4, 1
+    sw t9, 12(s7)
+    mflo a1
+    and a1, a1, a2
+    addu t3, t3, a1
+    mult t1, t6
+    addiu s5, s5, 16
+    addiu t4, t4, 1
+    mflo a0
+    and a0, a0, a2
+    addu t2, t2, a0
+    mult t1, t8
+    mflo a1
+    and a1, a1, a2
+    addu t3, t3, a1
+    mult a3, t6
+    mflo a0
+    and a0, a0, a2
+    addu t2, t2, a0
+    mult a3, t8
+    mflo a1
+    and a1, a1, a2
+    addu t3, t3, a1
+    // Publish origin, step and exterior mask. For a signed 16.16
+    // interpolation, both endpoints must fit in the integer part.
+    sll a0, t5, 8
+    sll a1, t7, 8
+    subu a0, a0, t5
+    subu a1, a1, t7
+    addu a0, a0, t2
+    addu a1, a1, t3
+    lui t0, 0x80
+    addu a0, a0, t0
+    addu a1, a1, t0
+    or a0, a0, a1
+    addu a1, t2, t0
+    or a0, a0, a1
+    addu a1, t3, t0
+    or a0, a0, a1
+    srl a0, a0, 24
+    bnez a0, m7_cleanup
+    sll t2, t2, 8
+    sll t3, t3, 8
+    sw t2, 0(s7)
+    sw t3, 4(s7)
+    sh t5, 8(s7)
+    sh t7, 10(s7)
+    bne t4, s1, m7_project
+    addiu s7, s7, 16
+    beqz v1, 2f
+    nop
+    sw v1, m7_cached
+2:
+    // Upload only the renderer slot. Its two fault stubs re-enter the
+    // normal overlays after the prepass. The SP is still halted.
+    sync
+    lui t0, 0xa404
+    li t1, 0x13a8
+    la t2, rsp_zrows_text_start
+    li t3, 0x3e7
+    sw t1, 0(t0)
+    sw t2, 4(t0)
+    sw t3, 8(t0)
+    subu t3, s1, s0
+1:
+    lw t1, 24(t0)
+    bnez t1, 1b
+    nop
+    sw t3, DMEM(AFFINE_COUNT)
+    b m7_submit
+    addiu s5, s6, 0x2000
 .popsection

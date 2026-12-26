@@ -213,9 +213,12 @@ vram_loop:
     add a1, t3, t1
     bnez t1, vram_loop
     addi t1, t1, -0x400
+    lw t4, AFFINE_COUNT
+    bnez t4, draw_bg + 8
     mtc0 zero, COP0_SEMAPHORE
 
     // The VRAM copy above leaves a0 at TILE_TABLE.
+resume_dirty:
     jal dma_read
     lw a1, DIRTY_PTR(sp)
 
@@ -322,17 +325,15 @@ cache_object:
     // Get the object's Y-coordinate, wrapped past screen bounds
     srl t3, t1, 24
     slt t4, t8, t3
-    sll t4, t4, 31
-    sra t4, t4, 23
-    or s8, t3, t4
+    sll t4, t4, 8
+    subu s8, t3, t4
 
     // Skip the object if it doesn't occupy any visible scanlines
     add t4, s8, s1
     blez t4, cache_next
 
     // Get the object's X-coordinate, wrapped past pixel 256
-    srl t5, t1, 16
-    andi t5, t5, 0xFF
+    lbu t5, OAM + 1(t9)
     sll t0, t2, 31 // Upper X
     sra t0, t0, 23
     or s2, t5, t0

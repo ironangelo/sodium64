@@ -79,10 +79,12 @@ write_wrmpya: // a1: value
 write_wrmpyb: // a1: value
     // Multiply the multiplicand by the value and set the product
     lbu t0, wrmpya
-    mult t0, a1
+    // The CPU can issue a byte store from a 16-bit source register.
+    andi t1, a1, 0xFF
+    mult t0, t1
     mflo t0
     sh t0, rdmpy
-    sh a1, rddiv
+    sh t1, rddiv
     jr ra
     nop
 
@@ -103,10 +105,12 @@ write_wrdivh: // a1: value
 .align 5
 write_wrdivb: // a1: value
     // Divide the dividend by the value and set the quotient and remainder
-    beqz a1, div_zero
+    // Only the addressed low byte reaches the SNES divide register.
+    andi t1, a1, 0xFF
+    beqz t1, div_zero
     li t0, 0xFFFF
     lhu t0, wrdiva
-    div t0, a1
+    div t0, t1
     mflo t0
     sh t0, rddiv
     mfhi t1

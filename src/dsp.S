@@ -34,20 +34,6 @@
 dsp_buffer: .word 0:0x800
 dsp_regs: .byte 0:0x80
 
-// Append the zeroed cache after the original data contributions. Existing
-// DSP/PPU/APU tables keep their addresses. One host halfword has reversed
-// byte lanes relative to the guest pitch-register pair.
-#ifdef SODIUM64_REMOTE
-// The remote build has limited space before the page-aligned guest RAM.
-// Its loader clears this cache alongside the DMA state.
-.pushsection .bss.pitch_cache, "aw", @nobits
-#else
-.pushsection .data.pitch_cache, "aw"
-#endif
-.align 4
-dsp_pitches: .word 0:0x20
-.popsection
-
 .align 4
 noise_sample: .hword 0x4000
 noise_step: .hword 0x8000
@@ -66,7 +52,11 @@ cur_addrs: .hword 0
 
 .align 4
 voice_dups: .dword 0:14
-cur_samples: .dword 0:8
+// One cache line per voice. The pitch pair is kept in host byte order.
+// The upper eight bytes hold the four decoded samples in reverse order.
+dsp_pitches: .dword 0
+cur_samples: .dword 0
+    .dword 0:14
 
 .align 4
 filter_jumps: .word filter_end, filter_1, filter_2, filter_3
@@ -143,95 +133,98 @@ not_zero:
 
 .equ VOICE_STEP, next_steps - mode_funcs
 .equ VOICE_PHASE, counters - mode_funcs
+.equ VOICE_PITCH, dsp_pitches - mode_funcs
 .equ VOICE_LAST, cur_samples + 6 - mode_funcs
 .equ VOICE_LEFT, cached_vols - mode_funcs
 .equ VOICE_RIGHT, cached_vols + 2 - mode_funcs
 
 skip_noise:
-    // Set initial values for generating a sample
     lbu sp, enabled
-    li t5, 0 // Left sample
-    li t4, 0 // Right sample
+    move t5, zero
+    move t4, zero
     beqz sp, write_sample
     move t6, zero
-    li t6, -1 // Voice count
-    // Walk the eight 16-byte records once per sample. Keep t8 as the
-    // original byte offset for the envelope, pitch and BRR handlers.
-    // Those handlers preserve v0. Only the envelope can repurpose a0.
-    la v0, mode_funcs - 16
-    lbu a0, dsp_regs + 0x3D // NON is stable throughout this DSP sample.
+    la v0, mode_funcs
+    lbu a0, dsp_regs + 0x3D
+    move t9, sp
+    b voice_test
+    andi t1, t9, 1
 
 next_voice:
-    addi t6, t6, 1
-    srl t0, sp, t6
-    beqz t0, write_sample
-    andi t0, t0, 0x1
-    beqz t0, next_voice
-    addiu v0, v0, 16 // Advance across disabled channels as well.
-
-    lhu t0, %lo(VOICE_STEP)(v0)
+    addiu t6, t6, 1
+    srl t9, sp, t6
+    addiu v0, v0, 16
+    andi t1, t9, 1
+voice_test:
+    beqz t1, voice_gap
     sll t8, t6, 4
-    bne t0, gp, get_pitch
-    nop
+    lhu t3, %lo(VOICE_STEP)(v0)
     lw t0, 0(v0)
+    bne t3, gp, get_pitch
+    nop
     jalr t0
     nop
     lbu a0, dsp_regs + 0x3D
 
 get_pitch:
-    lhu t0, dsp_pitches(t8)
-    lui t9, %hi(counters)
+    // Pitch and the four decoded samples share a line. Both tables
+    // advance by 16 bytes, so v0 addresses all fields of this voice.
+    lhu t0, %lo(VOICE_PITCH)(v0)
+    lhu t9, %lo(VOICE_PHASE)(v0)
     andi t0, t0, 0x3FFF
 get_pitch_counter:
-    lhu t9, %lo(VOICE_PHASE)(v0)
     addu t2, t9, t0
-    sh t2, %lo(VOICE_PHASE)(v0)
-
-    // Decode a new 4-sample BRR chunk if the counter overflows.
     xor t9, t9, t2
     srl t9, t9, 14
     bnez t9, decode_chunk
-    nop
+    sh t2, %lo(VOICE_PHASE)(v0)
 
 mix_sample:
     bnez a0, check_noise
     srl t3, t2, 11
 load_sample:
-    // v0 advances 16 bytes per voice, the sample buffers only 8.
-    // Subtract the extra stride and select the reversed halfword.
-    sll t1, t6, 3
     andi t3, t3, 6
-    or t1, t1, t3
-    subu t1, v0, t1
+    subu t1, v0, t3
     lh t0, %lo(VOICE_LAST)(t1)
     lh t2, %lo(VOICE_LEFT)(v0)
     beqz t0, next_voice
-    nop
-skip_sample:
-    // Keep the original per-channel rounding and accumulation order.
-    mult t0, t2
     lh t3, %lo(VOICE_RIGHT)(v0)
+    // Advance once per active voice, after all its state has been read.
+    // Scheduled envelopes may have changed the active mask in sp.
+skip_sample:
+    mult t0, t2
+    addiu t6, t6, 1
+    srl t9, sp, t6
+    addiu v0, v0, 16
     mflo t1
-    sra t1, t1, 14
     beq t2, t3, same_volume
-    addu t5, t5, t1
-
-    // Mix the sample on the right channel
-    mult t0, t3
-    mflo t1
     sra t1, t1, 14
+    mult t0, t3
+    addu t5, t5, t1
+    andi t1, t9, 1
+    mflo t2
+    sra t2, t2, 14
+    b voice_test
+    addu t4, t4, t2
 same_volume:
-    b next_voice
+    addu t5, t5, t1
     addu t4, t4, t1
+    b voice_test
+    andi t1, t9, 1
 
 check_noise:
     srl t0, a0, t6
     andi t0, t0, 1
     beqz t0, load_sample
-    nop
-    lh t0, noise_sample
-    b skip_sample
+    lui t0, %hi(noise_sample)
+    lh t0, %lo(noise_sample)(t0)
     lh t2, %lo(VOICE_LEFT)(v0)
+    b skip_sample
+    lh t3, %lo(VOICE_RIGHT)(v0)
+
+voice_gap:
+    bnez t9, next_voice
+    nop
 
 .align 5
 write_sample: // t4: left, t5: right
@@ -296,8 +289,7 @@ dsp_loop_dir_wrap:
 decode_samples:
     // Get the address of the voice's sample buffer
     la t3, cur_samples
-    sll v1, t6, 3
-    add v1, v1, t3
+    add v1, t8, t3
 
     // Configure things based on the BRR block header
     sh t0, cur_addrs(t8)
@@ -844,8 +836,7 @@ dsp_kon_dir_wrap:
     sh t0, cur_addrs(t4)
     sh zero, counters(t4)
     sh zero, envelopes(t4)
-    sll t1, t6, 3
-    sd zero, cur_samples(t1)
+    sd zero, cur_samples(t4)
 
     // Check whether the voice uses ADSR or gain
     lbu t1, dsp_regs + 0x5(t4) // VxADSR1

@@ -91,7 +91,7 @@ def main():
         if 'dsp_pitches' in s:put('dsp_pitches',0,2,16*voice)
         put('dsp_regs',0,1,16*voice+2);put('dsp_regs',0,1,16*voice+3)
         put('counters',0,2,16*voice)
-        put('cur_samples',10000,2,8*voice+6)
+        put('cur_samples',10000,2,16*voice+6)
         write_mask(1<<voice)
         for sample in range(1,259):
             cpu.pattern();cpu.execute(s['dsp_sample'],stop=s['apu_execute'])

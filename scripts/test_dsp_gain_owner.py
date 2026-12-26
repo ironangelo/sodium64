@@ -65,7 +65,7 @@ def scheduler_check(memory, symbols):
                 cpu.write(symbols['cached_vols']+offset+2, 4096, 2)
                 cpu.write(symbols['counters']+offset, 0, 2)
                 for sample in range(4):
-                    cpu.write(symbols['cur_samples']+voice*8+sample*2, 1000, 2)
+                    cpu.write(symbols['cur_samples']+voice*16+sample*2, 1000, 2)
                 env = 1024
                 if voice == due_voice:
                     if gain < 128:
@@ -113,7 +113,7 @@ def channel_check(memory, s):
                     cpu.write(s['cached_vols']+offset+2, rvol, 2)
                     samples = (0, -7000+v*17, 4050+v*213, 121+v*300)
                     for i, value in enumerate(samples):
-                        cpu.write(s['cur_samples']+8*v+2*i, value, 2)
+                        cpu.write(s['cur_samples']+16*v+2*i, value, 2)
                     if mask & (1 << v):
                         if v == phase:
                             lvol, rvol = 47*64, -38*64

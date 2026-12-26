@@ -24,7 +24,10 @@ m7_span: .word 0
 m7_cached: .word 0
 m7_saved: .space 144
 m7_affine: .word 0
+m7_flip: .word 0 // Adjacent so the existing frame reset clears both.
 m7_affine_sel: .word 0
+m7_flip_sel: .word 0
+m7_dual_active: .word 0
 
 m7_capture:
     // BG mode 7, forced blank clear, and BG1 in at least one of TS/TM.
@@ -48,7 +51,7 @@ m7_capture:
     nop
     beqz t2, m7_other
     xori t0, t2, 0xc0
-    bnez t0, m7_resume
+    bnez t0, m7_check_flip
     nop
     lh t0, m7a
     slti t0, t0, 878
@@ -61,6 +64,36 @@ m7_capture:
     li t2, 0xc0
     la t2, m7_span
     b m7_record
+    nop
+m7_check_flip:
+    // Only full-width H-flip with wrap or tile-zero exterior. Preserve the
+    // original selector gate for V-flip, transparent exterior, reserved bits.
+    andi t0, t2, 0xfe
+    beqz t0, m7_flip_capture
+    xori t0, t0, 0xc0
+    bnez t0, m7_resume
+    nop
+m7_flip_capture:
+    lw t0, m7_flip
+    bltz t0, m7_resume
+    nop
+    beqz t0, m7_flip_first
+    andi t0, t0, 0xffff
+    bne t0, t1, m7_flip_invalid
+    nop
+    lw t0, m7_flip_sel
+    bne t0, t2, m7_flip_invalid
+    nop
+m7_flip_first:
+    sw t2, m7_flip_sel
+    la t2, m7_flip
+    b m7_record
+    nop
+m7_flip_invalid:
+    // Reject a fragmented or differently selected H-flip run as a whole.
+    li t0, -1
+    sw t0, m7_flip
+    b m7_resume
     nop
 m7_other:
     lw t0, m7_affine_sel
@@ -127,6 +160,8 @@ m7_prepare:
     nop
 m7_nomap:
     lw t3, m7_affine
+    lw v0, m7_flip
+    or t3, t3, v0
     beqz t3, m7_skip
     move t0, zero
 m7_save:
@@ -333,6 +368,10 @@ m7_next:
 m7_submit:
     addiu s7, s2, 0x5000
     move t4, zero
+    // Only the exceptional dual route needs mask dispatch. Cache the mode
+    // once in a register unused by the section/color/packet emitters.
+    lw a2, m7_dual_active
+    move v1, zero
 m7_section:
     // Read the aligned section tail once. Reuse the masks and color
     // controls for this same section before t8 becomes packet height.
@@ -353,7 +392,49 @@ m7_section:
     addiu t0, s3, RUN_MAX_PACKET_BYTES
     sltu t0, s6, t0
     bnez t0, m7_done
+    nop
+    beqz a2, m7_section_offset
+    nop
+    // The two runs share a packed CI8 tail. A section spanning their gap
+    // or the selector change must never be replaced by a partial texture.
+    lw t0, m7_affine
+    andi t1, t0, 0xffff
+    sltu t2, t1, t5
+    beqz t2, m7_section_offset
+    move v1, zero
+    lw t2, m7_flip
+    srl t2, t2, 16
+    sltu t0, t4, t2
+    bnez t0, m7_advance
+    nop
+    lbu t0, 51(s2)
+    lw t3, m7_flip_sel
+    bne t0, t3, m7_advance
+    nop
+    subu t1, t2, t1
     subu t0, t4, s0
+    subu a3, t0, t1
+    // Already in the dual lower interval, with full coverage and capacity.
+    // Do not add a second dispatch to the ordinary or upper path.
+    jal m7_mask_bounds
+    nop
+    beqz v0, m7_dual_mask_offset
+    nop
+    li t0, 1
+    sh t0, 38(s2)
+    bne v0, t0, m7_dual_mask_offset
+    nop
+    // Every other layer is hidden where full-white math selects BG1.
+    lbu t0, 58(s2)
+    andi t0, t0, 0xfe
+    b m7_advance
+    sb t0, 58(s2)
+m7_dual_mask_offset:
+    b m7_section_offset_ready
+    move t0, a3
+m7_section_offset:
+    subu t0, t4, s0
+m7_section_offset_ready:
     sll t0, t0, 8
     addu t2, s5, t0
     addu t3, t4, s4
@@ -390,6 +471,8 @@ m7_tile:
     dli t1, 0x3300000001000000
     or t0, t0, t1
     sd t0, 40(t6)
+    bnez v1, m7_clipped_rect
+    nop
     sll t0, t3, 2
     lui t1, 0x0403
     or a1, t0, t1
@@ -402,6 +485,7 @@ m7_tile:
     sd t0, 48(t6)
     li t0, 0x04000400
     sd t0, 56(t6)
+m7_packet_next:
     addiu t6, t6, 64
     subu t7, t7, t8
     bnez t7, m7_packet
@@ -428,9 +512,19 @@ m7_cancel:
     b m7_cleanup
     nop
 m7_second:
+    lw t0, m7_flip
+    blez t0, m7_second_regular
+    nop
+    lw t1, m7_span
+    beqz t1, m7_dual_prepare
+    nop
+m7_second_regular:
     lw v1, m7_cached
     sw zero, m7_cached
 m7_done:
+    lw t0, m7_dual_active
+    bnez t0, m7_dual_finish
+    nop
     lw t0, m7_affine
     beqz t0, m7_cleanup
     nop
@@ -752,4 +846,421 @@ m7_restore_texture:
     addiu t6, t6, 16
     b m7_commit
     addiu t0, t0, 16
+
+// A clipped packet retains its full 256-wide CI8 texel ownership. Change
+// only rectangle X and initial S, never texture DMA or packet length.
+m7_clipped_rect:
+    srl t1, v1, 16
+    addiu t1, t1, 12
+    sll t1, t1, 14
+    sll t0, t3, 2
+    or a1, t0, t1
+    lui t1, 0x0400
+    or a1, a1, t1
+    addu t3, t3, t8
+    andi t1, v1, 0xffff
+    addiu t1, t1, 12
+    sll t1, t1, 14
+    sll t0, t3, 2
+    or t0, t0, t1
+    lui t1, 0x2400
+    or t0, t0, t1
+    dsll32 t0, t0, 0
+    or t0, t0, a1
+    sd t0, 48(t6)
+    srl t1, v1, 16
+    sll t1, t1, 21 // S = left * 32, T = 0.
+    sw t1, 56(t6)
+    li t0, 0x04000400
+    b m7_packet_next
+    sw t0, 60(t6)
+
+// A subtract-white color window makes every selected BG1/backdrop pixel
+// black. It is equivalent to omitting BG1 there ONLY when every other
+// possible main layer is already hidden there. Restrict to equal, inverted
+// windows ORed together; the other main masks must cover their complement.
+// Inputs: s2 committed descriptor; preserve all loop state and a3.
+// v0=0 unsupported, 1 all pixels math-selected, 2 partial. v1=[L,R).
+m7_mask_bounds:
+    move v0, zero
+    move v1, zero
+    lbu t0, layer_set
+    bnez t0, m7_mask_return
+    nop
+    lbu t0, 62(s2)
+    andi t0, t0, 0xbf
+    bnez t0, m7_mask_return
+    nop
+    lhu t0, 38(s2)
+    xori t0, t0, 0xfffe
+    bnez t0, m7_mask_return
+    nop
+    lbu t0, 55(s2)
+    xori t0, t0, 0x10 // fixed operand, no main clipping, selected color window
+    bnez t0, m7_mask_return
+    nop
+    lhu t0, 56(s2)
+    andi t1, t0, 0xe0ff // subtract, no half, backdrop math, no sub layers
+    xori t1, t1, 0xa000
+    bnez t1, m7_mask_return
+    nop
+    lbu t1, 59(s2)
+    bnez t1, m7_mask_return
+    nop
+    lw t1, m7_flip_sel
+    lbu t2, 51(s2)
+    bne t1, t2, m7_mask_return
+    nop
+    lbu t1, 61(s2)
+    lbu t2, 58(s2)
+    beqz t1, m7_mask_mode0
+    nop
+    xori t1, t1, 7
+    bnez t1, m7_mask_return
+    nop
+    andi t1, t0, 0x0100 // BG1 participates in math
+    beqz t1, m7_mask_return
+    nop
+    andi t1, t2, 1
+    beqz t1, m7_mask_return
+    nop
+    andi t2, t2, 0xfe // every other enabled main layer must be masked
+m7_mask_mode0:
+    lbu t1, 60(s2)
+    and t1, t1, t2
+    bne t1, t2, m7_mask_return
+    nop
+    lhu t1, 36(s2)
+    xori t1, t1, 0xffff
+    bnez t1, m7_mask_return
+    nop
+    lbu t1, 53(s2)
+    bnez t1, m7_mask_return // BG window OR
+    lbu t1, 54(s2)
+    bnez t1, m7_mask_return // OBJ and color window OR
+    nop
+    lbu t1, 52(s2)
+    xori t2, t1, 0xff
+    beqz t2, m7_mask_equal
+    xori t2, t1, 0xfb // OBJ union of inside/outside also covers math region
+    bnez t2, m7_mask_return
+    nop
+m7_mask_equal:
+    lhu t0, 46(s2)
+    lhu t1, 48(s2)
+    bne t0, t1, m7_mask_return
+    nop
+    xori t1, t0, 0x00ff
+    beqz t1, m7_mask_return // full-width complement: no math to change
+    nop
+    srl t1, t0, 8
+    andi t0, t0, 255
+    sltu t2, t0, t1
+    bnez t2, m7_mask_return
+    li v0, 1 // empty complement means all math-selected
+    sll v1, t1, 16
+    addiu t0, t0, 1
+    or v1, v1, t0
+    li v0, 2
+m7_mask_return:
+    jr ra
+    nop
+
+// The ordinary (one affine + optional static) route remains authoritative.
+// Enter this bounded exception only for an ordered regular/H-flipped pair.
+// Generate one packed header array, without extra RSP code or texture storage.
+// Any new eligibility failure occurs before publishing descriptors or starting SP.
+m7_dual_prepare:
+    lw t0, m7_affine
+    beqz t0, m7_dual_reject
+    nop
+    srl s0, t0, 16
+    andi s1, t0, 0xffff
+    subu t2, s1, s0
+    sltiu t2, t2, 8
+    bnez t2, m7_dual_reject
+    nop
+    lw t0, m7_flip
+    srl t1, t0, 16
+    andi t2, t0, 0xffff
+    sltu t3, t1, s1
+    bnez t3, m7_dual_reject
+    nop
+    sltu t3, t1, t2
+    beqz t3, m7_dual_reject
+    nop
+    sltiu t3, t2, 241
+    beqz t3, m7_dual_reject
+    nop
+    lhu t0, hcomp_cgram_event_count
+    sltiu t0, t0, 1024
+    beqz t0, m7_dual_reject
+    nop
+    lbu t0, hcomp_cgram_event_overflow
+    bnez t0, m7_dual_reject
+    nop
+    la t3, m7_saved
+    ld t5, 16(t3)
+    lw s2, sect_queues(t5)
+    lw s3, hcomp_cgram_event_queues(t5)
+    // Reject unknown BG1 window ownership and reserve enough command space
+    // for the original fixed-color handling before writing any headers. Only
+    // inspect overlapping mode7 descriptors, not HUD or divider styles.
+    move t0, s2
+    move t1, zero
+    move t7, zero
+    addiu t6, s2, 0x5000
+m7_dual_scan:
+    lbu t3, 63(t0)
+    sltu a0, t3, t1
+    bnez a0, m7_dual_reject
+    nop
+    lbu a0, 61(t0)
+    andi a0, a0, 15
+    xori a0, a0, 7
+    bnez a0, m7_dual_scan_next
+    nop
+    sltu a0, t1, t2
+    beqz a0, m7_dual_scan_next
+    nop
+    sltu a0, s0, t3
+    beqz a0, m7_dual_scan_next
+    nop
+    addiu t7, t7, 1
+    lbu a0, 59(t0)
+    lbu a1, 60(t0)
+    or a0, a0, a1
+    andi a0, a0, 1
+    bnez a0, m7_dual_reject
+    nop
+m7_dual_scan_next:
+    sltu a0, t3, t2
+    beqz a0, m7_dual_scan_done
+    move t1, t3
+    addiu t0, t0, 64
+    bne t0, t6, m7_dual_scan
+    nop
+    b m7_dual_reject
+    nop
+m7_dual_scan_done:
+    // Even one 64-byte packet per outer scanline plus a 32-byte color
+    // prefix/restore for every intersecting descriptor must fit; retain
+    // the ordinary reserve guard for the final packet. This ensures the
+    // regular upper section cannot lose color math due to the lower run.
+    subu t0, t2, s0
+    sll t0, t0, 6
+    sll t1, t7, 5
+    addu t0, t0, t1
+    addiu t0, t0, RUN_MAX_PACKET_BYTES + M7_COLOR_BYTES
+    sltiu t0, t0, 0x4001
+    beqz t0, m7_dual_reject
+    nop
+    addiu s3, s3, 0x2000
+    addiu s6, s3, 0x4000
+    lbu s4, fb_border
+    addiu s4, s4, 8
+    li s5, RUN_RECORDS
+    sll t0, s0, 4
+    addu s5, s5, t0
+    // Preserve the existing ordinary affine eligibility test.
+    addiu t1, s1, -1
+    sll t1, t1, 4
+    li t0, RUN_RECORDS
+    addu t1, t1, t0
+    ld t2, 8(t1)
+    ld t0, 8(s5)
+    beq t0, t2, m7_dual_reject
+    nop
+    // Disable affine reuse for both queues during this exceptional route.
+    // A possible rejection may have touched headers, but no consumer sees
+    // those bytes: the fallback must re-project instead of reusing them.
+    sw zero, m7_cached
+    move s7, s6
+    lw s8, m7_affine_sel
+    move t4, s0
+m7_dual_select:
+    andi t0, s8, 0x80
+    beqz t0, m7_dual_project
+    move t9, zero
+    ori t9, zero, 0xfc00
+    dsll t9, t9, 16
+m7_dual_project:
+    lh t0, 0(s5)
+    lh t1, 2(s5)
+    lh t2, 4(s5)
+    lh t3, 6(s5)
+    lh t5, 8(s5)
+    lh t6, 10(s5)
+    lh t7, 12(s5)
+    lh t8, 14(s5)
+    subu t0, t0, t2
+    subu t1, t1, t3
+    srl a0, t0, 3
+    srl a1, t1, 3
+    andi a0, a0, 1024
+    andi a1, a1, 1024
+    andi t0, t0, 1023
+    andi t1, t1, 1023
+    subu t0, t0, a0
+    subu t1, t1, a1
+    mult t0, t5
+    li a2, -64
+    sll t2, t2, 8
+    sll t3, t3, 8
+    mflo a0
+    and a0, a0, a2
+    addu t2, t2, a0
+    mult t0, t7
+    addiu a3, t4, 1
+    nop
+    mflo a1
+    and a1, a1, a2
+    addu t3, t3, a1
+    mult t1, t6
+    addiu s5, s5, 16
+    addiu t4, t4, 1
+    mflo a0
+    and a0, a0, a2
+    addu t2, t2, a0
+    mult t1, t8
+    nop
+    nop
+    mflo a1
+    and a1, a1, a2
+    addu t3, t3, a1
+    mult a3, t6
+    nop
+    nop
+    mflo a0
+    and a0, a0, a2
+    addu t2, t2, a0
+    mult a3, t8
+    nop
+    nop
+    mflo a1
+    and a1, a1, a2
+    addu t3, t3, a1
+    // H-flip is exactly sampling x=255..0 at full-width raster scale.
+    // Preserve independent SNES product truncation and original signed steps.
+    andi t0, s8, 1
+    beqz t0, m7_dual_endpoints
+    li t0, -32768
+    beq t5, t0, m7_dual_reject
+    nop
+    beq t7, t0, m7_dual_reject
+    nop
+    sll a0, t5, 8
+    sll a1, t7, 8
+    subu a0, a0, t5
+    subu a1, a1, t7
+    addu t2, t2, a0
+    addu t3, t3, a1
+    subu t5, zero, t5
+    subu t7, zero, t7
+m7_dual_endpoints:
+    sll a0, t5, 8
+    sll a1, t7, 8
+    subu a0, a0, t5
+    subu a1, a1, t7
+    addu a0, a0, t2
+    addu a1, a1, t3
+    lui t0, 0x80
+    addu a0, a0, t0
+    addu a1, a1, t0
+    or a0, a0, a1
+    addu a1, t2, t0
+    or a0, a0, a1
+    addu a1, t3, t0
+    or a0, a0, a1
+    srl a0, a0, 24
+    bnez a0, m7_dual_reject
+    nop
+    sll t0, t5, 16
+    andi a1, t7, 0xffff
+    or t0, t0, a1
+    dsll32 t0, t0, 0
+    or t0, t0, t9
+    sd t0, 8(s7)
+    dsll32 t2, t2, 8
+    dsll32 t3, t3, 8
+    dsrl32 t3, t3, 0
+    or t2, t2, t3
+    sd t2, 0(s7)
+    bne t4, s1, m7_dual_project
+    addiu s7, s7, 16
+    andi t0, s8, 1
+    bnez t0, m7_dual_upload
+    nop
+    lw t0, m7_flip
+    srl t4, t0, 16
+    andi s1, t0, 0xffff
+    sll t0, t4, 4
+    li s5, RUN_RECORDS
+    addu s5, s5, t0
+    lw s8, m7_flip_sel
+    b m7_dual_select
+    nop
+m7_dual_upload:
+    // Both independent intervals are now proven; one packed CI8 projection
+    // fits 240 rows in the original handed queue's 0xf000-byte texture tail.
+    subu t3, s7, s6
+    srl t3, t3, 4
+    sltiu t0, t3, 241
+    beqz t0, m7_dual_reject
+    nop
+    // The monotone completed descriptor scan and all header/capacity
+    // guards succeeded. Normalize the same Mode 0 backdrop sections as
+    // the old dual loop, before publishing the handed queue. Only the
+    // dual route runs this bounded scan; ordinary Mode 7 pays nothing.
+    move a3, s2
+m7_dual_backdrop:
+    lbu t0, 61(s2)
+    bnez t0, m7_dual_backdrop_next
+    nop
+    jal m7_mask_bounds
+    nop
+    beqz v0, m7_dual_backdrop_next
+    nop
+    li t0, 1
+    sh t0, 38(s2)
+m7_dual_backdrop_next:
+    lbu t0, 63(s2)
+    sltu t1, t0, s1
+    bnez t1, m7_dual_backdrop
+    addiu s2, s2, 64
+    move s2, a3
+    // m7_submit uses the outer y range; its offset guard skips the gap.
+    lw t0, m7_affine
+    srl s0, t0, 16
+    li t0, 1
+    sw t0, m7_dual_active
+    sync
+    lui t0, 0xa404
+    li t1, 0x13a8
+    la t2, rsp_zrows_text_start
+    sw t1, 0(t0)
+    sw t2, 4(t0)
+    li t1, 0x3e7
+    sw t1, 8(t0)
+1:
+    lw t1, 24(t0)
+    bnez t1, 1b
+    nop
+    sw t3, DMEM(AFFINE_COUNT)
+    b m7_submit
+    addiu s5, s6, 0x2000
+m7_dual_reject:
+    // No SP/descriptor published. The old ordinary path remains correct.
+    sw zero, m7_flip
+    sw zero, m7_dual_active
+    sw zero, m7_cached
+    b m7_second_regular
+    nop
+m7_dual_finish:
+    sd zero, m7_affine
+    sw zero, m7_dual_active
+    sw zero, m7_cached
+    b m7_cleanup
+    nop
+
 .popsection

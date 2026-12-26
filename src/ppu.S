@@ -356,7 +356,7 @@ vblank_end:
     sh zero, sect_status
     sh zero, cur_line
     sw zero, m7_span
-    sw zero, m7_affine
+    sd zero, m7_affine // Also reset the adjacent H-flip interval
     la t0, stat_flags
     lbu t1, (t0)
     ori t1, t1, 0x40 // OAM dirty

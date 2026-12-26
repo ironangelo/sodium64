@@ -54,6 +54,9 @@ jobs:
           python3 scripts/test_cpu_lda16_io.py build/sodium64.elf
           python3 scripts/test_cpu_abs_io.py build/sodium64.elf
 
+      - name: Verify CPU arithmetic register byte writes
+        run: python3 scripts/test_cpu_mul_div_io.py build/sodium64.elf
+
       - name: Check linked video and audio initialization for all TV types
         run: python3 scripts/test_ntsc_cadence.py build/sodium64.elf
 
@@ -155,6 +158,9 @@ jobs:
 
       - name: Execute profiling KOFF release contract
         run: python3 scripts/test_dsp_koff_release.py build/sodium64.elf --json-output koff-release-profile.json
+
+      - name: Verify CPU arithmetic register byte writes
+        run: python3 scripts/test_cpu_mul_div_io.py build/sodium64.elf
 
       - name: Check profiling RSP branch delay slots
         run: python3 scripts/check_rsp_branch_delay_slots.py build/src/rsp_main.elf build/src/rsp_mode7.elf build/src/rsp_zrows.elf

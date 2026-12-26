@@ -72,6 +72,10 @@ clear_tags:
     bne t1, t2, clear_tags
     sw t0, -4(t1)
     li s5, 0xffff
+    li a3, -1
+    // Read length minus one for map blocks and full characters.
+    li t8, 7
+    li t9, 127
     li s0, 0xa20
     li t0, 0x20000010
     li t1, 0x0002007f
@@ -105,7 +109,7 @@ line:
     li a2, 15
     lqv $v16, 0, 0, a0
     addiu s2, s2, 16
-    move gp, zero
+    li gp, -256
     // Each lane starts at origin + (lane * step). The low and middle
     // halves of the signed product are the fractional and integer parts.
     vmudn $v00, $v18, $v16, 12
@@ -118,22 +122,26 @@ line:
     vadd  $v01, $v01, $v16, 8
     vaddc $v02, $v02, $v16, 11
     vadd  $v03, $v03, $v16, 10
-    // Tile index (x>>3) | ((y>>3)<<7). Reserve 0x8000 for exterior.
+    // Interleaved map byte offset. The sign bit selects the exterior.
     .irp n,0,1,2,3,4,5,6,7
     affine_op (2*\n)
+    .if \n == 6
+    vmudn $v05, $v05, $v15, 10
+    .endif
     affine_op (2*\n+1)
     .endr
     vmrg $v05, $v05, $v15, 15
 group:
     sqv $v07, 0, 16, s0
-    addiu t9, gp, 8
-    addiu t8, t9, -256
     sqv $v05, 0, 0, s0
     .irp n,0,1,2,3,4,5,6,7
-    lhu t1, 0xa20+2*\n
+    lh t1, 0xa20+2*\n
     affine_op (2*\n)
     .if \n
-    sb t4, (\n-1)(gp)
+    sb t4, (255+\n)(gp)
+    .endif
+    .if \n == 6
+    vmudn $v05, $v05, $v15, 10
     .endif
     lhu t2, 0xa30+2*\n
     affine_op (2*\n+1)
@@ -145,9 +153,9 @@ group:
     lbu t4, 0(t3)
     .endr
     vmrg $v05, $v05, $v15, 15
-    sb t4, 7(gp)
-    bnez t8, group
-    move gp, t9
+    addiu gp, gp, 8
+    bnez gp, group
+    sb t4, 255(gp)
 
     move a0, zero
     move a1, s3
@@ -165,31 +173,36 @@ group:
     li a2, 1023
 
 fetch:
-    // t2 is the live texel offset. Preserve t8/t9 and the lane return.
-    move s7, ra
-    andi t0, t1, 0x8000
-    bnez t0, character
-    move t7, zero
-    srl t5, t1, 2
-    srl t6, t5, 5
-    xor t6, t6, t5
-    andi t6, t6, 127
-    sll t6, t6, 1
-    lhu t0, 0x900(t6)
-    sll a0, t6, 2
-    beq t0, t5, map_hit
-    addiu a0, a0, 0x500
-    sh t5, 0x900(t6)
-    sll a1, t5, 3
+    // Keep the lane return in ra. No other transfer is outstanding.
+    bltz t1, exterior
+    srl t6, t1, 5
+    // Each pair of tag bytes covers eight cached map bytes.
+    xor t6, t6, t1
+    andi t6, t6, 0x3f8
+    srl t5, t6, 2
+    lhu t0, 0x900(t5)
+    srl t7, t1, 3
+    beq t0, t7, map_hit
+    andi t3, t1, 6
+    addiu a0, t6, 0x500
+    andi a1, t1, 0x7ff8
+    mtc0 a0, COP0_DMA_SPADDR
     addu a1, s4, a1
-    .word 0x0c0007d1 // jal dma_read
-    li a2, 7
+    mtc0 a1, COP0_DMA_RAMADDR
+    mtc0 t8, COP0_DMA_READ
+    sh t7, 0x900(t5)
+1:
+    mfc0 t0, COP0_DMA_BUSY
+    bnez t0, 1b
+    nop
 map_hit:
-    andi t7, t1, 3
-    sll t7, t7, 1
-    addu t7, t7, a0
-    lbu t7, 1(t7)
+    addu t3, t3, t6
+    lbu t7, 0x501(t3)
 character:
+    // Neighboring map entries often reference the same character. Only
+    // this path can replace a character, so s6 still addresses the last one.
+    beq t7, a3, return_texel
+    move a3, t7
     srl t6, t7, 2
     xor t6, t6, t7
     andi t6, t6, 7
@@ -198,15 +211,22 @@ character:
     sll s6, t6, 6
     beq t0, t7, return_texel
     addiu s6, s6, 0x100
-    sh t7, 0xa00(t6)
     sll a1, t7, 7
+    mtc0 s6, COP0_DMA_SPADDR
     addu a1, s4, a1
-    move a0, s6
-    .word 0x0c0007d1 // jal dma_read
-    li a2, 127
+    mtc0 a1, COP0_DMA_RAMADDR
+    mtc0 t9, COP0_DMA_READ
+    sh t7, 0xa00(t6)
+1:
+    mfc0 t0, COP0_DMA_BUSY
+    bnez t0, 1b
+    nop
 return_texel:
-    jr s7
+    jr ra
     addu t3, s6, t2
+exterior:
+    b character
+    move t7, zero
 
 .org 0x3e0
     .word 0x080007df // j overlay_load_mode7

@@ -139,6 +139,8 @@ nmitimen: .byte 0
 rdnmi: .byte 0
 timeup: .byte 0
 hvbjoy: .byte 0
+// Private copy in padding. Guest HVBJOY reads still access only the high byte.
+m7_gate: .byte 0
 
 .align 4
 // Values that are saved for each frame section (0x40 bytes)
@@ -225,12 +227,14 @@ vcount_check:
     nop
 
 run_line:
-    // Skip sections and HDMA if currently in V-blank
-    lbu t0, hvbjoy
-    andi t0, t0, 0x80
-    bnez t0, next_line
+m7_latch:
+    // Check V-blank and non-wrapping Mode 7 with one load. Ordinary
+    // lines execute the same number of instructions as before.
+    lhu t0, hvbjoy
+    andi t0, t0, 0x8080
+    bnez t0, m7_check
     nop
-
+m7_latched:
     // Decrement the section cooldown if non-zero
     lhu t0, sect_status
     andi t1, t0, 0xFF
@@ -271,6 +275,14 @@ next_line:
     nop
     li s5, 0
     j cpu_execute
+    nop
+
+m7_check:
+    // Blank takes precedence over any outstanding Mode 7 state.
+    andi t0, t0, 0x8000
+    bnez t0, next_line
+    nop
+    j m7_capture
     nop
 
 .align 5
@@ -332,6 +344,7 @@ vblank_end:
     sb t0, cooldown
     sh zero, sect_status
     sh zero, cur_line
+    sw zero, m7_span
     la t0, stat_flags
     lbu t1, (t0)
     ori t1, t1, 0x40 // OAM dirty
@@ -710,9 +723,11 @@ rsp_wait:
     nop
 
 menu_return:
+    j m7_prepare
+    nop
+frame_mask:
     // Increment the frame counters with VI interrupts disabled
-    li t0, 0x40 // Clear VI mask
-    sw t0, 0xA430000C // MI_MASK
+    sw t0, 0x000c(t1) // MI_MASK
     lbu t0, frame_count
     lbu t1, fps_emulate
     addi t0, t0, 1
@@ -779,8 +794,10 @@ ignore_frame:
     lw t1, oam_queues(t5)
     sw t0, section_ptr
     sw t1, oam_ptr
+    // An unsubmitted frame cannot carry its VRAM invalidations forward.
+    lui t0, %hi(m7_cached)
     jr t4
-    nop
+    sw zero, %lo(m7_cached)(t0)
 
 .align 5
 vram_trans8: // t0: address, t6: return - t1: output
@@ -1462,6 +1479,8 @@ write_m7sel: // a1: value
     // Write to the M7SEL register and update the frame if changed
     la t1, m7sel
     lbu t0, (t1)
+    .equ M7_GATE_OFFSET, m7_gate - m7sel
+    sb a1, %lo(M7_GATE_OFFSET)(t1)
     bne t0, a1, update_frame
     sb a1, (t1)
     jr ra
@@ -1865,6 +1884,8 @@ write_vtimeh: // a1: value
     jr ra
     nop
 
+
+#include "scale_rows.inc"
 
 // Keep the row test outside the scanline and register handlers.
 .pushsection .text.layer_guard, "ax", @progbits

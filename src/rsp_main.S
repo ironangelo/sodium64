@@ -843,13 +843,24 @@ empty_loop:
     sb t2, TILE_TABLE(s8)
 
 not_empty:
-    // DMA the texture to the tile cache in RDRAM
-    li a0, TEXTURE
+    // A character may be drawn twice in succession with different palettes.
+    // The DP can still be reading the preceding texture when the SP writes
+    // its replacement. Cache hits never write and retain the fast path.
+    move t1, zero
+    lw t3, RDP_TILE + 4
+skip_decode:
     lw a1, CACHE_PTRS + 0
     sll t0, s2, 15
     add a1, a1, t0
     sll t0, s8, 6
+    bnez t1, draw_tile
     add a1, a1, t0
+    bne a1, t3, bg_store
+    li a0, TEXTURE
+    // The temporary tile has no persistent cache owner.
+    li a1, BG_RECOLOR
+    sb zero, TILE_TABLE(s8)
+bg_store:
     jal dma_write
     li a2, 0x3F
 
@@ -897,26 +908,18 @@ finish_row:
     li a2, 0x3FF
     b next_layer
 
-skip_decode:
-    // Update the RDP texture address and draw a cached tile
-    lw a1, CACHE_PTRS + 0
-    sll t0, s2, 15
-    add a1, a1, t0
-    sll t0, s8, 6
-    b draw_tile
-    add a1, a1, t0
-
-skip_priority:
-    // Track that a tile was skipped due to priority
-    b finish_tile
-    sh t0, PRIO_CHECKS(s2)
-
 skip_upload:
     // Run the RDP to draw a tile, skipping texture upload
     li a0, RDP_TILE + 24
     jal rdp_send
     li a1, RDP_TILE7
     b finish_tile
+    nop
+
+skip_priority:
+    // Track that a tile was skipped due to priority
+    b finish_tile
+    sh t0, PRIO_CHECKS(s2)
 
 
     // Keep the inactive Mode 7 entry at an invariant, DMA-aligned offset.
@@ -1590,35 +1593,33 @@ multiply: // a0: multiplicand, a1: multiplier - v0: product
     or v0, v0, v1
 
 
-min_max: // a0-a1: values - v0: min, v1: max
-    // Create a third value by adding the first two
-    add a2, a0, a1
-    li t0, 1
-
-find_min:
-    // Find the minimum out of 4 values, including zero
-    bgtz a0, min_skip1
-    move v1, zero
-    move v1, a0
-min_skip1:
-    bgt a1, v1, min_skip2
-    sub a0, zero, a0
-    move v1, a1
-min_skip2:
-    bgt a2, v1, find_max
-    sub a1, zero, a1
-    move v1, a2
-
-find_max:
-    // Repeat with inverse values to find the maximum
-    beqz t0, set_max
-    sub a2, zero, a2
-    move v0, v1
-    b find_min
-    li t0, 0
-set_max:
+min_max: // v0 = vertical delta, a1 = horizontal step, t7 = log2(width)
+    // Each axis reaches its minimum by taking both negative contributions.
+    // The maximum takes the complementary contributions, including zero.
+    sll t0, a1, t7
+    subu a1, t0, a1
+    addu v1, v0, a1
+    sra t0, v0, 31
+    sra a2, a1, 31
+    and v0, v0, t0
+    and a1, a1, a2
+    addu v0, v0, a1
     jr ra
-    sub v1, zero, v1
+    subu v1, v1, v0
+
+mode7_rows:
+    // A bounded CI8 rectangle list replaces the tile scratch for this pass.
+    jal dma_read
+    lhu a2, BGHOFS + 4
+    jal rdp_send
+    addiu a1, a2, 1
+1:
+    mfc0 t0, COP0_DP_STATUS
+    andi t0, t0, 0x740
+    bnez t0, 1b
+    nop
+    b next_layer
+    nop
 
 
 dma_write: // a0: RSP address, a1: DRAM address, a2: size

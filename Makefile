@@ -71,7 +71,7 @@ N64_MKSPRITE = $(N64_BINDIR)/mksprite
 
 N64_ASFLAGS = -mtune=vr4300 -march=vr4300 -Wa,--fatal-warnings
 N64_RSPASFLAGS = -march=mips1 -mabi=32 -Wa,--fatal-warnings
-N64_LDFLAGS = -L$(N64_LIBDIR) -Tn64.ld --gc-sections
+N64_LDFLAGS = -L$(N64_LIBDIR) -Tn64.ld -Tsrc/mode7_memory.ld --gc-sections
 ifeq ($(REMOTE),1)
 N64_ASFLAGS += -DSODIUM64_REMOTE=1
 N64_LDFLAGS += -Tsrc/usb_bench_memory.ld
@@ -118,6 +118,7 @@ COMMA := ,
 # using the prefix of the filename: if it starts with "rsp", it is RSP ucode, otherwise
 # it's a standard MIPS assembly file.
 $(BUILD_DIR)/src/rsp_clip.o: Makefile
+$(BUILD_DIR)/src/ppu.o: src/scale_rows.inc src/mode7_memory.ld
 $(BUILD_DIR)/%.o: %.S
 	@mkdir -p $(dir $@)
 	set -e; \

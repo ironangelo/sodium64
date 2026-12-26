@@ -60,6 +60,9 @@ jobs:
       - name: Check WRAM to VRAM DMA against the scalar transfer loop
         run: python3 scripts/test_vram_dma.py build/sodium64.elf
 
+      - name: Check HDMA channel state and byte-wise register results
+        run: python3 scripts/test_hdma.py build/sodium64.elf
+
       - name: Check full OAM transfers and DMA channel registers
         run: python3 scripts/test_oam_dma.py build/sodium64.elf
 

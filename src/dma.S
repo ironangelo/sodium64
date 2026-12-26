@@ -143,88 +143,83 @@ hdma_start:
     li t0, 0x1
     sb t0, io_disable
 
+.equ HDMA_LINES, ntrlx - dmapx
+.equ HDMA_PORT, bbadx - dmapx
+.equ HDMA_DIRECT, a2abx - dastbx
+.equ HDMA_DIRECT_WORD, a2abx + 2 - dastbx
+
 hdma_next:
-    // Check if the current HDMA channel is enabled
     andi t0, s0, 0x1
     beqz t0, hdma_end
-    nop
-    lbu t0, dmapx(s1)
-
-    // Get the channel's I/O transfer mode (t8) and unit length (t9)
-    andi t1, t0, 0x7
-    sll t2, t1, 2
-    la t8, transfer_modes
-    add t8, t8, t2
-    lbu t9, unit_lengths(t1)
-
-    // Decrement the line counter and check if finished
-    lbu v1, ntrlx(s1)
     sll t1, s1, 2
-    lw s2, a2abx(t1)
-    addi v1, v1, -1
-    sb v1, ntrlx(s1)
+
+    // Cache the channel's byte and word bases. TLB refills can clobber
+    // a0 and t0-t3, so keep these live in t4/t5 until the transfer.
+    la t4, dmapx
+    addu t4, t4, s1
+    lbu v1, %lo(HDMA_LINES)(t4)
+    la t5, dastbx
+    addu t5, t5, t1
+    addiu v1, v1, -1
+    sb v1, %lo(HDMA_LINES)(t4)
     andi t1, v1, 0x7F
     bnez t1, same_entry
-    nop
+    lw s2, %lo(HDMA_DIRECT)(t5)
 
-    // Reload the line counter for the next table entry
+    // Reload the line counter for the next table entry.
     MEM_READ8 0(s2)
-    sb v0, ntrlx(s1)
-    addi s2, s2, 1
-    sll t1, s1, 2
-    sw s2, a2abx(t1)
+    sb v0, %lo(HDMA_LINES)(t4)
+    addiu s2, s2, 1
+    sw s2, %lo(HDMA_DIRECT)(t5)
     beqz v0, hdma_disable
-    nop
-    ori v1, v1, 0x80 // Do transfer
+    ori v1, v1, 0x80
 
 same_entry:
-    // Check if a transfer should occur (repeat or first)
+    // Skip mode and length setup for lines with no transfer.
     andi t1, v1, 0x80
     beqz t1, hdma_end
-    nop
-
-    // Check for indirect mode
-    lbu t0, dmapx(s1)
-    andi t0, t0, 0x40
+    lbu t7, 0(t4)
+    andi t1, t7, 7
+    sll t2, t1, 2
+    la t8, transfer_modes
+    addu t8, t8, t2
+    lbu t9, unit_lengths(t1)
+    andi t0, t7, 0x40
     bnez t0, hdma_indir
-
-    // Increment the direct address and start a transfer
-    add t0, s2, t9
-    sll t1, s1, 2
-    sh t0, a2abx + 2(t1)
+    addu t0, s2, t9
     b hdma_ready
+    sh t0, %lo(HDMA_DIRECT_WORD)(t5)
 
 hdma_indir:
-    // Check if the indirect address should be reloaded
     andi t1, v1, 0x7F
     bnez t1, indir_ready
     nop
-
-    // Read the value and increment the direct address
     MEM_READ16 0(s2)
-    addi t0, s2, 2
-    sll t1, s1, 2
-    sh t0, a2abx + 2(t1)
-
-    // Reload the indirect address
-    lbu t2, dastbx + 1(t1)
+    addiu t0, s2, 2
+    sh t0, %lo(HDMA_DIRECT_WORD)(t5)
+    lbu t2, 1(t5)
     sll t2, t2, 16
     or s2, t2, v0
-    sw s2, dastbx(t1)
+    b indir_increment
+    nop
 
 indir_ready:
-    // Increment the indirect address and start a transfer
-    sll t1, s1, 2
-    lw s2, dastbx(t1)
-    add t0, s2, t9
-    sw t0, dastbx(t1)
+    lw s2, 0(t5)
+indir_increment:
+    addu t1, s2, t9
+    sw t1, 0(t5)
 
 hdma_ready:
-    // Check the channel's transfer direction
-    lbu t0, dmapx(s1)
-    andi t0, t0, 0x80
+    andi t0, t7, 0x80
     bnez t0, hio_cpu
-    nop
+    andi t0, t7, 3
+    // Modes 2 and 6 send both bytes to a single port.
+    bne t0, 2, hcpu_io
+    lbu t6, %lo(HDMA_PORT)(t4)
+    addiu t6, t6, -0x1B
+    sltiu t0, t6, 4
+    bnez t0, hdma_matrix
+    sll t6, t6, 1
 
 hcpu_io:
     // Copy a value from memory to an I/O register
@@ -264,6 +259,34 @@ hio_cpu:
     addi t8, t8, 1
     b hdma_end
     nop
+
+hdma_matrix:
+    // Two consecutive writes replace one complete M7A-D word. I/O is
+    // disabled on the source bus during HDMA, so the first latch and
+    // intermediate product cannot be observed. Keep the two reads
+    // in order, in v0 and outside delay slots for the TLB handlers.
+    MEM_READ8 0(s2)
+    move t4, v0
+    MEM_READ8 1(s2)
+    la t0, m7a
+    addu t1, t0, t6
+    sb t4, 1(t1)
+    sb v0, 0(t1)
+    sb v0, m7_old
+    li t2, 1
+    sb t2, sect_status
+    sltiu t2, t6, 4
+    beqz t2, hdma_end
+    addiu s2, s2, 2
+
+    // Only A and B refresh the signed 16 by 8 product.
+    lh t1, 0(t0)
+    lb t2, 2(t0)
+    mult t1, t2
+    mflo t1
+    lui t0, %hi(mpy)
+    b hdma_end
+    sw t1, %lo(mpy)(t0)
 
 hdma_disable:
     // Disable an HDMA channel for the rest of the frame

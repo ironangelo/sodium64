@@ -442,7 +442,7 @@ cpu_beq: // BEQ disp8
     bnez t0, cpu_execute
     li t0, 0x58 // CLI
     lbu v0, 4(s7)
-    bne v0, t0, cpu_execute
+    bne v0, t0, try_dp_poll
     li t0, 0xA5 // LDA
     lbu v0, 0(s7)
     bne v0, t0, cpu_execute
@@ -452,6 +452,75 @@ cpu_beq: // BEQ disp8
     ori s4, s4, 0x200 // Halted
     j cpu_execute
     li s5, 0
+
+// Keep the uncommon extension after the existing hot text in the link map.
+.pushsection .gnu.linkonce.t.cpu_dp_poll, "ax", @progbits
+try_dp_poll:
+    // The taken BEQ -4 targets a possible LDA dp / BEQ pair. Only admit
+    // ordinary system-bank ROM and a complete pair within one bank.
+    srl t1, s7, 16
+    andi t1, t1, 0x40
+    bnez t1, cpu_execute
+    andi t1, s7, 0xFFFF
+    addiu t1, t1, -0x8000
+    sltiu t1, t1, 0x7FFC
+    beqz t1, cpu_execute
+    andi t1, s4, 0x100 // Keep emulation mode on the ordinary path
+    bnez t1, cpu_execute
+    andi t2, s4, 0x20 // M selects the number of data bytes in LDA
+    bnez t2, dp_poll_clock
+    li t3, -5 * RAM_CYCLE
+    li t3, -6 * RAM_CYCLE
+dp_poll_clock:
+    // At the second dispatch s5 must exceed s3 before the opcode,
+    // then still be positive after it. This covers the first dispatch too.
+    addu t1, s5, t3
+    addiu t1, t1, 2 * RAM_CYCLE
+    ble t1, s3, cpu_execute
+    slti t1, t1, RAM_CYCLE + 1
+    bnez t1, cpu_execute
+    nop
+    lbu v0, 0(s7)
+    bne v0, t0, cpu_execute
+    nop
+    lbu v0, 1(s7)
+    addu t1, s8, v0
+    andi t1, t1, 0xFFFF
+    sltiu t0, t1, 0x2000
+    beqz t0, cpu_execute
+    nop
+    // WRAM cannot change between these dispatches. Recheck it after
+    // every scheduler boundary. Never read an I/O port at the upper edge.
+    lbu v0, (t1)
+    bnez v0, cpu_execute
+    sltiu t0, t1, 0x1FFF
+    bnez t2, dp_poll_byte
+    nop
+    beqz t0, cpu_execute
+    nop
+    lbu v0, 1(t1)
+    bnez v0, cpu_execute
+    nop
+    sh zero, accumulator
+    b dp_poll_flags
+    move a2, zero
+dp_poll_byte:
+    sb zero, accumulator + 1
+dp_poll_flags:
+    move s0, t1
+    andi s4, s4, 0xFF7F // Z already set, clear N
+    move a0, zero
+dp_poll_pair:
+    addu s5, s5, t3
+    addu t2, s5, t3
+    addiu t2, t2, 2 * RAM_CYCLE
+    ble t2, s3, cpu_execute
+    slti t1, t2, RAM_CYCLE + 1
+    beqz t1, dp_poll_pair
+    nop
+    j cpu_execute
+    nop
+.popsection
 
 .align 5
 cpu_brke: // BRK (emulation mode)

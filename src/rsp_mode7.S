@@ -546,6 +546,10 @@ draw_mode7_impl:
     // TODO: implement windows for mode 7
     beqz t1, next_layer
     lh t0, M7HOFS
+    // BG1 offsets are ten-bit. A negative word identifies a prepared span.
+    lw a1, BGHOFS
+    bltz a1, mode7_rows
+    move a0, zero
     lh t1, M7VOFS
     lh t2, M7X
     lh t3, M7Y
@@ -646,10 +650,8 @@ calc_bounds:
     move a0, a3
     jal multiply
     move a1, s4
-    move a0, v0
-    sll a1, s2, t7
     jal min_max
-    sub a1, a1, s2
+    move a1, s2
     sw v0, MODE7_BOUNDS + 0
     sw v1, MODE7_BOUNDS + 4
 
@@ -657,10 +659,8 @@ calc_bounds:
     move a0, a3
     jal multiply
     move a1, s6
-    move a0, v0
-    sll a1, s5, t7
     jal min_max
-    sub a1, a1, s5
+    move a1, s5
     sw v0, MODE7_BOUNDS + 8
     b bounds_skip
     sw v1, MODE7_BOUNDS + 12
@@ -1549,35 +1549,33 @@ multiply: // a0: multiplicand, a1: multiplier - v0: product
     or v0, v0, v1
 
 
-min_max: // a0-a1: values - v0: min, v1: max
-    // Create a third value by adding the first two
-    add a2, a0, a1
-    li t0, 1
-
-find_min:
-    // Find the minimum out of 4 values, including zero
-    bgtz a0, min_skip1
-    move v1, zero
-    move v1, a0
-min_skip1:
-    bgt a1, v1, min_skip2
-    sub a0, zero, a0
-    move v1, a1
-min_skip2:
-    bgt a2, v1, find_max
-    sub a1, zero, a1
-    move v1, a2
-
-find_max:
-    // Repeat with inverse values to find the maximum
-    beqz t0, set_max
-    sub a2, zero, a2
-    move v0, v1
-    b find_min
-    li t0, 0
-set_max:
+min_max: // v0 = vertical delta, a1 = horizontal step, t7 = log2(width)
+    // Each axis reaches its minimum by taking both negative contributions.
+    // The maximum takes the complementary contributions, including zero.
+    sll t0, a1, t7
+    subu a1, t0, a1
+    addu v1, v0, a1
+    sra t0, v0, 31
+    sra a2, a1, 31
+    and v0, v0, t0
+    and a1, a1, a2
+    addu v0, v0, a1
     jr ra
-    sub v1, zero, v1
+    subu v1, v1, v0
+
+mode7_rows:
+    // A bounded CI8 rectangle list replaces the tile scratch for this pass.
+    jal dma_read
+    lhu a2, BGHOFS + 4
+    jal rdp_send
+    addiu a1, a2, 1
+1:
+    mfc0 t0, COP0_DP_STATUS
+    andi t0, t0, 0x740
+    bnez t0, 1b
+    nop
+    b next_layer
+    nop
 
 
 dma_write: // a0: RSP address, a1: DRAM address, a2: size

@@ -84,6 +84,9 @@ jobs:
       - name: Verify Mode 7 register writes and scaling origins
         run: python3 scripts/test_mode7_scale.py build/sodium64.elf build/src/rsp_mode7.elf
 
+      - name: Verify Mode 7 row sampling, reuse and RSP submission
+        run: python3 scripts/test_mode7_rows.py build/sodium64.elf build/src/rsp_mode7.elf
+
       - name: Check production build isolation
         run: |
           python3 scripts/check_release_package.py \

@@ -11,6 +11,9 @@ def main():
     parser.add_argument("elf", type=Path)
     args = parser.parse_args()
     memory, symbols = load_elf(args.elf)
+    # Fixed overlay ABI, including expanded instructions and alignment.
+    assert symbols["draw_mode7_entry"] - symbols["draw_bg"] == 248 * 4
+    assert symbols["draw_obj"] - symbols["draw_bg"] == 1000
     cpu = CPU(memory)
     entry = symbols["bg_start_row"]
     stop = symbols["draw_row"]
@@ -41,6 +44,7 @@ def main():
     assert not cpu.memory_writes
     print(f"Regular BG first visible row passed {cases} linked cases")
     check_mode0_palette(memory, symbols)
+    check_texture_reuse(memory, symbols)
 
 
 
@@ -64,6 +68,31 @@ def palette_cpu(memory):
     cpu.pattern()
     cpu.regs = [sx32(value) for value in cpu.regs]
     return cpu
+
+
+def check_texture_reuse(memory, sym):
+    """A recolor must not overwrite the last submitted texture address."""
+    cpu = palette_cpu(memory)
+    source = rsp_word(memory, sym['not_empty'] + 4) & 0xfff
+    assert source == rsp_word(memory, sym['draw_tile']) & 0xfff
+    for layer in range(4):
+        for tile in (0, 35, 511, 1023):
+            cache = 0xa0180000 + (layer << 16) + tile * 64
+            for hit in (True, False):
+                for same in (True, False):
+                    cpu.pattern()
+                    cpu.regs[18], cpu.regs[30], cpu.regs[9] = layer * 2, tile, 0x41
+                    cpu.write(source, cache if same else cache ^ 64)
+                    cpu.write(0x40 + tile, 0x41, 1)
+                    cpu.cp_writes.clear()
+                    cpu.memory_writes.clear()
+                    cpu.execute(sym['skip_decode' if hit else 'not_empty'], sym['draw_tile'], 40)
+                    scratch = same and not hit
+                    target = 0xa00f0000 if scratch else cache
+                    assert cpu.regs[5] & 0xffffffff == target
+                    assert cpu.memory_writes == ([(0x40 + tile, 1, 0)] if scratch else [])
+                    assert cpu.cp_writes == ([] if hit else [(0, 0), (1, target), (3, 63)])
+    print('Regular BG texture address and cache ownership passed')
 
 
 def check_palette_base(cpu, sym, mode, layer, kind, base, old_key):

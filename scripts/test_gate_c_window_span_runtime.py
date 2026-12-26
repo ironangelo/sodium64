@@ -20,7 +20,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import test_gate_c_h_comp_window_contract as ref
 
-EXPECTED_FIXED_SLOT_INSNS = 242
+# The skip_upload delay slot used to be supplied by .align 3. It is now
+# explicit. test_rsp_bg_start checks the actual linked 248-word slot too.
+EXPECTED_FIXED_SLOT_INSNS = 243
 EXPECTED_CASES = 8 ** 4 * 16 * 4 * 2
 
 
@@ -203,7 +205,7 @@ def prove_source_abi() -> None:
         if forbidden.search(line):
             raise AssertionError(f"helper clobbers live renderer state: {line}")
 
-    # The regular renderer slot must keep the exact parent instruction footprint.
+    # Count source instructions separately from expansion and alignment.
     fixed = extract(main_src, "draw_bg:", "draw_mode7_entry:")
     count = len(strip_instruction_lines(fixed))
     if count != EXPECTED_FIXED_SLOT_INSNS:

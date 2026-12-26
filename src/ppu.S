@@ -22,6 +22,10 @@
 .globl ppu_event
 .globl section_init
 .globl menu_return
+.globl m7a
+.globl m7_old
+.globl mpy
+.globl sect_status
 .globl read_mpyl
 .globl read_mpym
 .globl read_mpyh

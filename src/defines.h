@@ -229,8 +229,9 @@
 #define WIN_BOUNDS (PRIO_CHECKS + 0x8)
 // Exact W1/W2 window results use up to three inclusive [lower,upper] spans
 // in E84..E89. Keep the count out of the byte-coordinate domain so x=255
-// remains an ordinary legal endpoint; E8B..E8F stay free before overlay ABI.
+// remains an ordinary legal endpoint. E8C is handed over while halted.
 #define WIN_COUNT (WIN_BOUNDS + 0x6)
+#define AFFINE_COUNT 0xE8C
 // Renderer overlay source pointers live in the audited scratch gap.
 #define OVERLAY_MAIN_SRC 0xE90
 #define OVERLAY_MODE7_SRC 0xE94

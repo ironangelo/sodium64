@@ -139,7 +139,7 @@ nmitimen: .byte 0
 rdnmi: .byte 0
 timeup: .byte 0
 hvbjoy: .byte 0
-// Private copy in padding. Guest HVBJOY reads still access only the high byte.
+// Mirror BGMODE in padding. HVBJOY reads still access only the high byte.
 m7_gate: .byte 0
 
 .align 4
@@ -228,10 +228,10 @@ vcount_check:
 
 run_line:
 m7_latch:
-    // Check V-blank and non-wrapping Mode 7 with one load. Ordinary
+    // Check V-blank and BGMODE bit 2 with one load. Ordinary
     // lines execute the same number of instructions as before.
     lhu t0, hvbjoy
-    andi t0, t0, 0x8080
+    andi t0, t0, 0x8004
     bnez t0, m7_check
     nop
 m7_latched:
@@ -243,13 +243,20 @@ m7_latched:
 
     // Make a new section if dirty and increase the cooldown
     bne t0, 0x100, skip_section
+    lui t2, %hi(frame_done)
+    // A late forced blank can already have submitted this frame. Do not
+    // append a marker to the handed queue or close an unstarted section.
+    // HDMA still runs and the final section in rsp_frame is unaffected.
+    lbu t1, %lo(frame_done)(t2)
+    bnez t1, skip_section
     nop
-    lhu a0, cur_line
     jal make_section
-    nop
+    lhu a0, %lo(cur_line)(t2)
     lbu t2, precision_set
-    lbu t0, cooldown
-    lbu t1, section_vals + 3(t2) // Increment
+    lui t1, %hi(cooldown)
+    lbu t0, %lo(cooldown)(t1)
+    addu t1, t1, t2
+    lbu t1, %lo(section_vals + 3)(t1) // Increment
     lbu t2, section_vals + 1(t2) // Shift
     add t1, t1, t0
     sb t1, cooldown
@@ -345,6 +352,7 @@ vblank_end:
     sh zero, sect_status
     sh zero, cur_line
     sw zero, m7_span
+    sw zero, m7_affine
     la t0, stat_flags
     lbu t1, (t0)
     ori t1, t1, 0x40 // OAM dirty
@@ -1160,7 +1168,12 @@ write_bgmode: // a1: value
 
 set_mode:
     // Update the frame if changed
-    sb t0, bg_mode
+    .set push
+    .set noat
+    lui $1, %hi(bg_mode)
+    sb t0, %lo(bg_mode)($1)
+    sb t0, %lo(m7_gate)($1)
+    .set pop
     bne t1, t0, update_window_frame
     nop
     jr ra
@@ -1479,8 +1492,6 @@ write_m7sel: // a1: value
     // Write to the M7SEL register and update the frame if changed
     la t1, m7sel
     lbu t0, (t1)
-    .equ M7_GATE_OFFSET, m7_gate - m7sel
-    sb a1, %lo(M7_GATE_OFFSET)(t1)
     bne t0, a1, update_frame
     sb a1, (t1)
     jr ra

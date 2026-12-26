@@ -125,6 +125,61 @@ def check_beq_idle(memory, symbols):
         assert cpu.operand_reads == reads
 
 
+def check_native_poll(memory, symbols):
+    """Only whole LDA dp / BEQ pairs fit before the next APU or PPU event."""
+    memory = memory.copy()
+    dispatch = symbols["cpu_execute"]
+    acc = symbols["accumulator"]
+
+    def check(budget, apu, *, pc=0x208040, dp=0x0120, data=0, mode=0xB2,
+              opcode=0xA5, eligible=True, high=0):
+        cpu = BranchCPU(memory, pc, bytes((opcode, 7, 0xF0, 0xFC, 0xEA)))
+        address = (dp + 7) & 0xFFFF
+        cpu.instruction[address] = data
+        cpu.instruction[address + 1] = high
+        cpu.write(acc, 0x5A37, 2)
+        cpu.memory_writes.clear()
+        table = "opcodes_8" if mode & 0x20 else "opcodes_r8"
+        # Start at the taken branch, after its opcode and before its operand.
+        cpu.regs[19:24] = [apu, mode, budget + 8, symbols[table], pc + 2]
+        cpu.regs[30] = dp
+        cpu.execute(symbols["cpu_beq"], stop=dispatch, max_steps=512)
+        # APU checks precede each opcode, PPU checks follow its fetch.
+        remaining = budget
+        width = 1 if mode & 0x20 else 2
+        while eligible and not data and not (width == 2 and high) and remaining > apu and remaining > 8:
+            branch = remaining - 8 * (2 + width)
+            if branch <= apu or branch <= 8:
+                break
+            remaining = branch - 16
+        consumed = remaining != budget
+        assert signed(cpu.regs[21], 32) == remaining
+        assert cpu.regs[19] == apu and cpu.regs[23] == pc
+        assert cpu.regs[20] == (mode & ~0x80 if consumed else mode)
+        result = 0x5A00 if width == 1 else 0
+        assert cpu.read(acc, 2) == (result if consumed else 0x5A37)
+        expected = [((acc + 2 - width) & 0x1FFFFFFF, width, 0)] if consumed else []
+        assert cpu.memory_writes == expected
+        assert all(a < 0x2000 or a >= 0x8000 or pc <= a <= pc+4 for a in cpu.operand_reads)
+        if not eligible and address != 0x1FFF:
+            assert address not in cpu.operand_reads
+
+    for budget in (8, 24, 32, 33, 40, 41, 72, 73, 88, 89, 108, 240, 1364):
+        for mode, cost in ((0xB2, 24), (0x92, 32)):
+            for apu in (0, 1, 8, 24, 48, max(0, budget - cost - 1), max(0, budget - cost)):
+                check(budget, apu, mode=mode)
+    check(240, 0, dp=0x1FF8)
+    check(240, 0, dp=0x1FF7, mode=0x12)
+    check(240, 0, dp=0x1FF8, mode=0x12, eligible=False)
+    check(240, 0, high=1, mode=0x12)
+    check(240, 0, high=1, mode=0x32)
+    check(240, 0, dp=0xFFFD)
+    check(240, 0, data=1)
+    for case in (dict(dp=0x1FF9), dict(dp=0x4200), dict(pc=0x7E9040),
+                 dict(pc=0x207800), dict(opcode=0x25)):
+        check(240, 0, eligible=False, **case)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -135,6 +190,7 @@ def main():
     total, shorter = check(memory, symbols, reference)
     check_beq_idle(memory, symbols)
     check_mutation(memory, symbols)
+    check_native_poll(memory, symbols)
     instruction_count = f", {shorter} one-instruction reductions against reference" if reference else ""
     print(f"CPU_RELATIVE_BRANCHES PASS: {total} branch cases, two BEQ idle cases, one emitted fault rejected{instruction_count}")
 

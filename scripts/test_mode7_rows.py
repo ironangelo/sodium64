@@ -6,7 +6,7 @@ import struct
 import sys
 from pathlib import Path
 
-from linked_cpu_regression import CPU, load_elf, signed
+from linked_cpu_regression import CPU, load_elf, signed, sx32
 
 
 PIXELS, COMMANDS = 0xa00b6200, 0xa00f0040
@@ -39,6 +39,86 @@ def packet(y, n, pixels=PIXELS):
                        0x33000000, 0x01000040 + ((128 * n - 1) << 12),
                        0x24430000 + 4 * (y + n + 16), 0x04030000 + 4 * (y + 16),
                        0, 0x04000400)
+
+
+def color_packets(memory, s):
+    """Only affine BG1 changes. Test packet ownership and arithmetic separately."""
+    cpu = CPU(memory.copy())
+    cpu.enforce_hilo_spacing = True
+    # RGB uses +/- ENV * ENV_ALPHA + TEX0. Alpha still comes from TEX0.
+    original = 0x3c080e10001c8241
+    fields = [(52, 4), (28, 4), (47, 5), (15, 3),
+              (37, 4), (24, 4), (32, 5), (6, 3)]
+    def combine(subtract):
+        word = original
+        selectors = [8, 5, 12, 1] if subtract else [5, 8, 12, 1]
+        for (pos, width), value in zip(fields, selectors * 2):
+            word &= ~(((1 << width) - 1) << pos)
+            word |= value << pos
+        return word
+    sync = 0x2700000000000000
+    for tex in range(32):
+        for fixed in range(16):
+            tex8 = (tex << 3) | (tex >> 2)
+            result = max(0, (tex8 * 256 - (fixed << 3) * 255 + 128) >> 8)
+            assert result >> 3 == max(0, tex - fixed)
+            result = min(255, (tex8 * 256 + (fixed << 3) * 255 + 128) >> 8)
+            assert result >> 3 == min(31, tex + fixed)
+
+    def exercise(slot, height, color, active, *, changes=(), light=16, static=False, space=0x4000):
+        event = cpu.read(s['hcomp_cgram_event_queues'] + slot)
+        base = cpu.read(s['sect_queues'] + slot)
+        limit = event + 0x6000
+        commands = limit - space
+        pixels = PIXELS if static else event + 0x8000
+        section = bytearray(64)
+        red, green, blue = color
+        struct.pack_into('>H', section, 38, red << 11 | green << 6 | blue << 1)
+        section[47], section[52] = 255, 0x20
+        section[55:59] = bytes((0x10, 0xa1, 0, 0x11))
+        section[61], section[63] = 7, FIRST + height
+        for pos, value in changes:
+            section[pos] = value
+        cpu.memory.update(enumerate(section, base & 0x1fffffff))
+        cpu.write(s['brightness'], light, 1)
+        cpu.pattern(slot + height)
+        cpu.regs[12] = FIRST
+        cpu.regs[16:24] = [FIRST, FIRST + height, sx32(base), sx32(commands), 16,
+                           sx32(pixels), sx32(limit), sx32(base + 0x5000)]
+        cpu.memory_writes.clear()
+        cpu.execute(s['m7_section'], s['m7_advance'], 2200)
+        expected = b''.join(packet(y, min(8, FIRST + height - y), pixels)
+                            for y in range(FIRST, FIRST + height, 8))
+        if active:
+            env = int.from_bytes(bytes((red << 3, green << 3, blue << 3, 255)), 'big')
+            expected = (struct.pack('>QIIQ', sync, 0x3b000000, env, combine(section[56] & 128)) + expected[8:]
+                        + struct.pack('>QQ', sync, original))
+        assert len(expected) <= min(0x440, space)
+        assert cpu.blob(commands, len(expected)) == expected
+        struct.pack_into('>IH', section, 0, commands, len(expected) - 1)
+        assert cpu.blob(base, 64) == section
+        assert cpu.regs[19] & 0xffffffff == commands + len(expected)
+        for addr, size, _ in cpu.memory_writes:
+            assert any(0 <= addr - (start & 0x1fffffff) <= length - size
+                       for start, length in [(commands, len(expected)), (base, 6)])
+
+    for slot in (0, 4):
+        for height in (1, 2, 8, 9, 28, 112):
+            for color in ((15, 15, 0), (1, 3, 5), (15, 0, 15), (0, 1, 0)):
+                exercise(slot, height, color, True)
+                exercise(slot, height, color, True, changes=[(56, 0x21)])
+        color = (14, 8, 3)
+        for pos, val in ((46, 1), (47, 254), (52, 0x30), (52, 0x60),
+                         (55, 0x12), (55, 0x11), (55, 0x50), (56, 0xe1),
+                         (56, 0x80), (56, 0x41), (56, 0), (57, 1), (58, 0x10), (60, 1)):
+            exercise(slot, 8, color, False, changes=[(pos, val)])
+        for bad in ((16, 0, 0), (0, 16, 0), (0, 0, 16), (0, 0, 0)):
+            exercise(slot, 8, bad, False)
+        exercise(slot, 8, color, False, light=15)
+        exercise(slot, 8, color, False, static=True)
+        # Either side of the last legal extra packet, aligned to 8 bytes.
+        exercise(slot, 1, color, False, space=920)
+        exercise(slot, 1, color, True, space=928)
 
 
 def retirement(memory, s):
@@ -143,7 +223,7 @@ def affine_rows(cpu, s, latch):
         assert cpu.blob(base, len(sections)) == expected
         # Reject writes to palette events, the other queue, CI8 or reused headers.
         allowed = [(s['m7_cached'], 4), (s['m7_saved'], 144), (s['m7_affine'], 4),
-                   (0xbd200, 16 * len(rows)), (base + 64, 6 if commands else 0),
+                   (base + 64, 6 if commands else 0),
                    (event + 0x2000, len(commands)),
                    (event + 0x6000, 0 if result == 'reuse' else 16 * len(rows))]
         for addr, size, _ in cpu.memory_writes:
@@ -160,8 +240,8 @@ def affine_rows(cpu, s, latch):
         frame(slot, 'render', dirty=dirty)
         frame(slot ^ 4, 'render')
         frame(slot, 'reuse')
-    # Reverting either half of a tag still invalidates both queues.
-    for field in (0, 7):
+    # A change to any of the eight source halfwords invalidates both queues.
+    for field in range(8):
         original = rows[3]
         rows[3] = tuple(x ^ (i == field) for i, x in enumerate(original))
         frame(0, 'render')
@@ -274,6 +354,7 @@ def overlay(memory, s, rsp_path):
 def rows(main_path, rsp_path):
     memory, s = load_elf(main_path)
     overlay(memory, s, rsp_path)
+    color_packets(memory, s)
     retirement(memory, s)
     early_blank(memory, s)
     handoff = CPU(memory.copy())
@@ -343,10 +424,14 @@ def rows(main_path, rsp_path):
         cpu.write(s['cur_line'], y + 1, 2)
         memory.update(enumerate(struct.pack('>8h', *row), s['m7hofs'] & 0x1fffffff))
         cpu.memory_writes.clear()
+        cached = cpu.read(s['m7_cached'])
         cpu.execute(s['m7_latch'], s['m7_latched'], 100)
         span, record = s['m7_span'] & 0x1fffffff, 0xb5200 + 16 * y
         affine = s['m7_affine'] & 0x1fffffff
-        for addr, size, _ in cpu.memory_writes:
+        for addr, size, value in cpu.memory_writes:
+            if addr == (s['m7_cached'] & 0x1fffffff):
+                assert cached >> 31 and size == 4 and value == 0
+                continue
             assert (span <= addr <= span + 4 - size or record <= addr <= record + 16 - size
                     or affine <= addr <= affine + 8 - size)
 

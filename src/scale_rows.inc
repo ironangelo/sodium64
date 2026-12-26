@@ -10,7 +10,8 @@
 #error "Overlapping Mode 7 row data"
 #endif
 #define RUN_MAX_PACKET_BYTES (64 * ((RUN_LIMIT + 7) / 8))
-#if RUN_MAX_PACKET_BYTES > VRAM_TABLE || (RUN_LIST + 64 * RUN_LIMIT) > FRAMEBUFFER1
+#define M7_COLOR_BYTES 32
+#if RUN_MAX_PACKET_BYTES + M7_COLOR_BYTES > VRAM_TABLE || (RUN_LIST + 64 * RUN_LIMIT) > FRAMEBUFFER1
 #error "Mode 7 commands exceed texture scratch or RDRAM"
 #endif
 
@@ -26,29 +27,25 @@ m7_affine: .word 0
 m7_affine_sel: .word 0
 
 m7_capture:
-    lbu t0, bg_mode
-    andi t0, t0, 15
-    xori t0, t0, 7
-    bnez t0, m7_resume
-    nop
-    // Do not generate a texture for forced blank or a disabled BG1.
-    lb t0, stat_flags
-    bltz t0, m7_resume
-    nop
-    lbu t0, tm
-    lbu t2, ts
-    or t0, t0, t2
-    andi t0, t0, 1
+    // BG mode 7, forced blank clear, and BG1 in at least one of TS/TM.
+    // All four fields live in the final aligned word of the section.
+    la t3, bghofs
+    ld t0, 56(t3)
+    lbu t2, 51(t3)
+    dsrl t1, t0, 15
+    andi t1, t1, 31
+    xori t1, t1, 14
+    bnez t1, m7_resume
+    dsrl32 t0, t0, 8
+    andi t0, t0, 0x0101
     beqz t0, m7_resume
-    nop
-    // V-count IRQ dispatch can replace s0 with a vector address.
-    // Use the same line counter as the section producer.
-    lhu t3, cur_line
+    lui t3, %hi(cur_line)
+    // An IRQ can replace s0 with a vector address.
+    lhu t3, %lo(cur_line)(t3)
     addiu t1, t3, -1
     sltiu t0, t1, 240
     beqz t0, m7_resume
     nop
-    lbu t2, m7sel
     beqz t2, m7_other
     xori t0, t2, 0xc0
     bnez t0, m7_resume
@@ -82,15 +79,37 @@ m7_record:
     sll t1, t1, 4
     li t2, RUN_RECORDS
     addu t1, t1, t2
-    lw t0, m7hofs
-    ld t2, m7a
-    lw t3, m7x
+    // This is the only writer of RUN_RECORDS. A negative key owns
+    // the previous affine rows in place. The first change invalidates
+    // both outputs, so moving frames need no further comparisons.
+    lw t0, m7_cached
+    la t3, bghofs
+    bltz t0, m7_compare_row
+    lw t0, 20(t3)
+m7_store_row:
+    ld t2, 24(t3)
+    lw t3, 32(t3)
     sw t0, 0(t1)
     sw t3, 4(t1)
+    j m7_latched
     sd t2, 8(t1)
+m7_compare_row:
+    lw t2, 0(t1)
+    bne t0, t2, m7_row_changed
+    lw t0, 32(t3)
+    lw t2, 4(t1)
+    bne t0, t2, m7_row_changed
+    ld t0, 24(t3)
+    ld t2, 8(t1)
+    bne t0, t2, m7_row_changed
+    nop
 m7_resume:
     j m7_latched
     nop
+m7_row_changed:
+    sw zero, m7_cached
+    b m7_store_row
+    lw t0, 20(t3)
 
 // Called after SP halt and before the consumer can see the handed slot.
 // The cache is valid for the same run, all source parameters, and no writes
@@ -315,8 +334,11 @@ m7_submit:
     addiu s7, s2, 0x5000
     move t4, zero
 m7_section:
-    lbu t5, 63(s2)
+    // Read the aligned section tail once. Reuse the masks and color
+    // controls for this same section before t8 becomes packet height.
+    ld t8, 56(s2)
     sltu t0, t4, s0
+    andi t5, t8, 255
     bnez t0, m7_advance
     sltu t0, s1, t5
     bnez t0, m7_done
@@ -324,12 +346,9 @@ m7_section:
     addiu t0, t7, -1
     sltiu t0, t0, RUN_LIMIT
     beqz t0, m7_advance
-    lbu t0, 61(s2)
-    andi t0, t0, 15
-    addiu t0, t0, -7
-    bnez t0, m7_advance
-    lbu t0, 62(s2)
-    andi t0, t0, 0xbf
+    dsrl t0, t8, 8
+    andi t0, t0, 0x0fbf
+    xori t0, t0, 0x0700
     bnez t0, m7_advance
     addiu t0, s3, RUN_MAX_PACKET_BYTES
     sltu t0, s6, t0
@@ -338,52 +357,58 @@ m7_section:
     sll t0, t0, 8
     addu t2, s5, t0
     addu t3, t4, s4
+    lhu a0, 38(s2)
+    bnez a0, m7_color
     move t6, s3
 m7_packet:
     // Up to eight 256-pixel rows fit in 2 KiB of TMEM beside the TLUT.
     // SyncPipe, tile 4 CI8, SetTileSize, SetTextureImage, SyncLoad,
     // LoadBlock (in 16-bit units), then an unscaled texture rectangle.
+    dli t0, 0x2700000000000000
+    sd t0, 0(t6)
+m7_tile:
     sltiu t0, t7, 9
     bnez t0, 1f
     move t8, t7
     li t8, 8
 1:
-    dli t0, 0x2700000000000000
-    sd t0, 0(t6)
     dli t0, 0x3548400004000000
     sd t0, 8(t6)
     dli t0, 0x32000000043fc01c
     sd t0, 16(t6)
-    lui t0, 0x3d50
-    ori t0, t0, 3
-    sw t0, 24(t6)
-    sw t2, 28(t6)
+    // Write one aligned doubleword for each uncached RDP command.
+    // The texture address occupies only the low 32 bits.
+    dsll32 t1, t2, 0
+    dsrl32 t1, t1, 0
+    dli t0, 0x3d50000300000000
+    or t0, t0, t1
+    sd t0, 24(t6)
     dli t0, 0x2600000000000000
     sd t0, 32(t6)
-    lui t0, 0x3300
-    sw t0, 40(t6)
     sll t0, t8, 19
-    lui t1, 0x0100
-    addu t0, t0, t1
     addiu t0, t0, -4032
-    sw t0, 44(t6)
+    dli t1, 0x3300000001000000
+    or t0, t0, t1
+    sd t0, 40(t6)
     sll t0, t3, 2
     lui t1, 0x0403
-    or t0, t0, t1
-    sw t0, 52(t6)
+    or a1, t0, t1
     addu t3, t3, t8
     sll t0, t3, 2
     lui t1, 0x2443
     or t0, t0, t1
-    sw t0, 48(t6)
-    sw zero, 56(t6)
+    dsll32 t0, t0, 0
+    or t0, t0, a1
+    sd t0, 48(t6)
     li t0, 0x04000400
-    sw t0, 60(t6)
+    sd t0, 56(t6)
     addiu t6, t6, 64
     subu t7, t7, t8
     bnez t7, m7_packet
     addiu t2, t2, 2048
+    bnez a0, m7_restore_texture
     subu t0, t6, s3
+m7_commit:
     addiu t0, t0, -1
     sh t0, 4(s2)
     sw s3, 0(s2)
@@ -469,20 +494,9 @@ m7_done:
     ori t2, t2, 0xffff
     and t0, t0, t2
     lui t2, 0x2000
-    addiu t1, t1, 16
-    bne t0, t2, m7_new_tags
-    move t2, s5
-    li t3, RUN_TAGS
-1:
-    ld a0, 0(t2)
-    ld a1, 0(t3)
-    ld a2, 8(t2)
-    ld a3, 8(t3)
-    bne a0, a1, m7_new_tags
-    addiu t2, t2, 16
-    bne a2, a3, m7_new_tags
-    addiu t3, t3, 16
-    bne t2, t1, 1b
+    // Range, selector and queue must match. The row comparison above
+    // is exact and independent of the existing VRAM dirty test.
+    bne t0, t2, m7_project_line
     nop
     lw t2, dirty_queues(t5)
     addiu t3, t2, 512
@@ -503,25 +517,13 @@ m7_done:
     sw v1, m7_cached
     b m7_submit
     addiu s5, s6, 0x2000
-m7_new_tags:
-    move t2, s5
-    li t3, RUN_TAGS
-1:
-    ld a0, 0(t2)
-    ld a1, 8(t2)
-    addiu t2, t2, 16
-    sd a0, 0(t3)
-    sd a1, 8(t3)
-    bne t2, t1, 1b
-    addiu t3, t3, 16
-    b m7_project_line
-    nop
 m7_dynamic:
     move v1, zero
 m7_project_line:
     beqz s8, 1f
     move t9, zero
-    lui t9, 0xfc00
+    ori t9, zero, 0xfc00
+    dsll t9, t9, 16
 1:
     move t4, s0
     b m7_project
@@ -587,7 +589,7 @@ m7_project:
     addu t2, t2, a0
     mult t0, t7
     addiu a3, t4, 1
-    sw t9, 12(s7)
+    sll t0, t5, 16
     mflo a1
     and a1, a1, a2
     addu t3, t3, a1
@@ -598,14 +600,19 @@ m7_project:
     and a0, a0, a2
     addu t2, t2, a0
     mult t1, t8
+    andi a1, t7, 0xffff
+    or t0, t0, a1
     mflo a1
     and a1, a1, a2
     addu t3, t3, a1
     mult a3, t6
+    dsll32 t0, t0, 0
+    or t0, t0, t9
     mflo a0
     and a0, a0, a2
     addu t2, t2, a0
     mult a3, t8
+    sd t0, 8(s7)
     mflo a1
     and a1, a1, a2
     addu t3, t3, a1
@@ -627,12 +634,13 @@ m7_project:
     or a0, a0, a1
     srl a0, a0, 24
     bnez a0, m7_cleanup
-    sll t2, t2, 8
-    sll t3, t3, 8
-    sw t2, 0(s7)
-    sw t3, 4(s7)
-    sh t5, 8(s7)
-    sh t7, 10(s7)
+    dsll32 t2, t2, 8
+    // Each uncached 16-byte header is aligned. Clear the upper half
+    // of the second origin before combining signed coordinates.
+    dsll32 t3, t3, 8
+    dsrl32 t3, t3, 0
+    or t2, t2, t3
+    sd t2, 0(s7)
     bne t4, s1, m7_project
     addiu s7, s7, 16
     beqz v1, 2f
@@ -657,4 +665,91 @@ m7_project:
     sw t3, DMEM(AFFINE_COUNT)
     b m7_submit
     addiu s5, s6, 0x2000
+
+// Apply fixed color on the affine BG1 draw only. The CPU has committed
+// this section's RGB555 fill, main/window masks and color-math selectors.
+// No command is added for a masked, half, subscreen or direct-color draw.
+m7_color:
+    addiu t0, s6, 0x2000
+    bne s5, t0, m7_uncolored
+    andi t0, a0, 0x8421
+    // Keep the signed combiner result in its normal clamp range.
+    bnez t0, m7_uncolored
+    dsrl32 t1, t8, 0
+    // Full fixed add or subtract on main BG1. No sub layers or BG1 mask.
+    lui t0, 0x41ff
+    ori t0, t0, 0x0100
+    and t0, t0, t1
+    lui t1, 0x0100
+    ori t1, t1, 0x0100
+    bne t0, t1, m7_uncolored
+    dsrl t0, t8, 24
+    andi t0, t0, 1
+    bnez t0, m7_uncolored
+    lui t0, %hi(brightness)
+    lbu t0, %lo(brightness)(t0)
+    xori t0, t0, 16
+    bnez t0, m7_uncolored
+    nop
+    // Fixed operand, no clipping. One non-inverted full-width window.
+    lw t0, 52(s2)
+    lui t1, 0xf000
+    ori t1, t1, 255
+    and t0, t0, t1
+    lui t1, 0x2000
+    ori t1, t1, 0x10
+    bne t0, t1, m7_uncolored
+    nop
+    lhu t0, 46(s2)
+    xori t0, t0, 0xff
+    bnez t0, m7_uncolored
+    subu t0, s1, t4
+    // Reserve a worst-case packet per remaining line and retain the
+    // maximum section guard on the final line. Never displace a packet.
+    sll t0, t0, 6
+    addiu t0, t0, RUN_MAX_PACKET_BYTES - 64 + M7_COLOR_BYTES
+    subu t1, s6, s3
+    sltu t0, t1, t0
+    bnez t0, m7_uncolored
+    andi t0, a0, 0xF800
+    sll t0, t0, 16
+    andi t1, a0, 0x7C0
+    sll t1, t1, 13
+    or t0, t0, t1
+    andi t1, a0, 0x3E
+    sll t1, t1, 10
+    or t0, t0, t1
+    ori t0, t0, 255
+    // SyncPipe, SetEnvColor, SetCombine. With ENV_ALPHA=255 and each
+    // ENV component <=120, TEX0 +/- ENV * 255 / 256 rounds to TEX0 +/- ENV.
+    // Texture alpha, scissor, pixel addressing and TLUT are unchanged.
+    dli t1, 0x2700000000000000
+    sd t1, 0(t6)
+    lui t1, 0x3B00
+    sw t1, 8(t6)
+    sw t0, 12(t6)
+    dsrl32 t8, t8, 31
+    beqz t8, m7_add
+    nop
+    dli t1, 0x3C860F0C551C8241
+    b m7_emit_color
+    nop
+m7_add:
+    dli t1, 0x3C560EAC881C8241
+m7_emit_color:
+    sd t1, 16(t6)
+    // The prefix already issued the first packet's SyncPipe.
+    b m7_tile
+    addiu t6, t6, 16
+m7_uncolored:
+    b m7_packet
+    move a0, zero
+m7_restore_texture:
+    dli t1, 0x2700000000000000
+    sd t1, 0(t6)
+    dli t1, 0x3C080E10001C8241
+    sd t1, 8(t6)
+    addiu t6, t6, 16
+    b m7_commit
+    addiu t0, t0, 16
 .popsection
